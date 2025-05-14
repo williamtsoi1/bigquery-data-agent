@@ -114,7 +114,7 @@ def return_instructions_bigquery() -> str:
     # 3. Format the final instruction string
     # Load instruction template from YAML
     try:
-        with open('data_agent/instructions.yaml', 'r') as f:
+        with open('../data_agent/instructions.yaml', 'r') as f: #assuming gunicorn with chdir to backend
             instructions_yaml = yaml.safe_load(f)
             instruction_template_from_yaml = instructions_yaml.get('INSTRUCTION_TEMPLATE', '')
             if not instruction_template_from_yaml:
