@@ -198,7 +198,10 @@ def fetch_bigquery_data_profiles() -> list[dict]:
             f"--- Successfully fetched {num_profiles_fetched} column profiles "
             f"(Duration: {duration:.2f} seconds) ---"
         )
+<<<<<<< HEAD
 
+=======
+>>>>>>> 284dfb7c13a643cebe618f4ec1bc82743978ef39
         return profiles_data
 
     except Exception as e:
