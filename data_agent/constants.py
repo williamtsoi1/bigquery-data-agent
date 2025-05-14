@@ -18,5 +18,4 @@ LOCATION="us" # The geographical location of the BigQuery datasets and tables to
 DATASET_NAME="cymbal_telco_dataset" # The target BigQuery dataset name to be analyzed or for which data profiles are fetched. (e.g., "sales_data")
 TABLE_NAMES=[] # Optional list of specific table names within DATASET_NAME. If empty, operations might apply to all tables in the dataset. (e.g., ["orders", "customers"] or [])
 DATA_PROFILES_TABLE_FULL_ID="cymbal-telco-da.telco_dataset_data_profile.data_profile" # Optional: Full BigQuery table ID where data profiling results are stored. Set to None or an empty string if not used. (e.g., "my_project.profiling_dataset.all_profiles", None, "")
-ASPECT_TYPE_ID="nl2sql-join-relationship"
 

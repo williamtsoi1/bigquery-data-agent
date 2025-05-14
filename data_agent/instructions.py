@@ -13,8 +13,8 @@
 # limitations under the License.
 
 import datetime
-import logging, json, yaml, os
-from .custom_tools import execute_bigquery_query, get_table_ddl_strings, fetch_bigquery_data_profiles, fetch_sample_data_for_tables, fetch_join_aspects
+import logging, json, yaml
+from .custom_tools import execute_bigquery_query, fetch_bigquery_data_profiles, fetch_sample_data_for_tables, fetch_table_entry_metadata
 from .constants import PROJECT_ID, DATASET_NAME, TABLE_NAMES
 
 # --- Logging Configuration ---
@@ -25,44 +25,7 @@ logging.basicConfig(
 )
 logger = logging.getLogger(__name__)
 
-# --- Load Instructions from YAML ---
-INSTRUCTIONS_YAML_PATH = os.path.join(os.path.dirname(__file__), 'instructions.yaml')
 
-def load_instructions_from_yaml(file_path: str) -> str:
-    """Loads instruction sections from a YAML file and combines them."""
-    try:
-        with open(file_path, 'r') as f:
-            instructions_data = yaml.safe_load(f)
-        
-        # Define the order of sections based on the consolidated YAML structure
-        section_order = [
-            'introduction',
-            'workflow_steps',
-            'schema_context',
-            'join_information',
-            'tables_columns_information',
-            'data_profile_information',
-            'sample_data_information',
-            'table_specific_notes',
-            'few_shot_examples',
-            'conclusion'
-        ]
-        
-        # Combine sections in the defined order
-        combined_instructions = "\n".join(instructions_data.get(section, '') for section in section_order)
-        return combined_instructions
-    except FileNotFoundError:
-        logger.error(f"Instructions YAML file not found at: {file_path}")
-        return "Error: Instructions file not found."
-    except yaml.YAMLError as e:
-        logger.error(f"Error parsing instructions YAML file: {e}")
-        return "Error: Could not parse instructions file."
-    except Exception as e:
-        logger.error(f"An unexpected error occurred while loading instructions: {e}")
-        return "Error: An unexpected error occurred while loading instructions."
-
-# Load the base template when the module is imported
-BASE_INSTRUCTION_TEMPLATE = load_instructions_from_yaml(INSTRUCTIONS_YAML_PATH)
 
 def json_serial_default(obj):
     """JSON serializer for objects not serializable by default json code"""
@@ -75,22 +38,25 @@ def json_serial_default(obj):
 
 def return_instructions_bigquery() -> str:
     """
-    Fetches DDLs, data profiles (conditionally sample data), join aspects, formats them,
-    and injects them into the instruction template loaded from YAML.
+    Fetches table metadata, data profiles (conditionally sample data), formats them,
+    and injects them into the main instruction template.
     """
-    # Check if the base template was loaded correctly
-    if "Error:" in BASE_INSTRUCTION_TEMPLATE:
-        return BASE_INSTRUCTION_TEMPLATE # Return the error message
-
-    # 1. Fetch DDLs
-    table_ddls_raw = get_table_ddl_strings()
+    # 1. Fetch Table Metadata
+    table_metadata_raw = fetch_table_entry_metadata()
     
-    # --- Formatting logic for DDLs ---
-    if not table_ddls_raw:
-        table_ddls_string_for_prompt = "Table DDL information is not available."
+    # --- Formatting logic for table metadata ---
+    if not table_metadata_raw:
+        table_metadata_string_for_prompt = "Table metadata information is not available."
     else:
-        formatted_ddls = [f"```sql\n{ddl_info['ddl']}\n```" for ddl_info in table_ddls_raw if ddl_info.get('ddl')]
-        table_ddls_string_for_prompt = "\n\n".join(formatted_ddls) if formatted_ddls else "No DDLs found in the provided list."
+        formatted_metadata = []
+        for metadata in table_metadata_raw:
+            try:
+                metadata_str = json.dumps(metadata, indent=2, ensure_ascii=False, default=json_serial_default)
+                formatted_metadata.append(f"**Table Entry Metadata:**\n```json\n{metadata_str}\n```")
+            except TypeError as e:
+                logger.warning(f"Could not serialize table metadata: {e}")
+                formatted_metadata.append("Table metadata contains non-serializable data.")
+        table_metadata_string_for_prompt = "\n\n---\n\n".join(formatted_metadata)
 
     # 2. Fetch Data Profiles
     data_profiles_raw = fetch_bigquery_data_profiles()
@@ -106,7 +72,7 @@ def return_instructions_bigquery() -> str:
             try:
                 # Use json_serial_default to handle date/datetime objects
                 profile_str = json.dumps(profile, indent=2, ensure_ascii=False, default=json_serial_default)
-            except TypeError as e:
+            except TypeError as e: 
                 logger.warning(f"Could not serialize profile part: {e}. Profile: {profile}")
                 profile_str = f"Profile for column '{profile.get('source_column_name', profile.get('column_name'))}' in table '{profile.get('source_table_id')}' contains non-serializable data."
 
@@ -122,7 +88,7 @@ def return_instructions_bigquery() -> str:
         data_profiles_string_for_prompt = "Data profile information is not available. Please refer to the sample data below."
         
         # fetch_sample_data_for_tables uses constants (PROJECT_ID, DATASET_NAME, TABLE_NAMES) internally
-        sample_data_raw = fetch_sample_data_for_tables(num_rows=3)
+        sample_data_raw = fetch_sample_data_for_tables(num_rows=3) 
         
         # --- Formatting logic for sample data ---
         if sample_data_raw:
@@ -132,7 +98,7 @@ def return_instructions_bigquery() -> str:
                 try:
                     # Use json_serial_default to handle date/datetime objects
                     sample_rows_str = json.dumps(item['sample_rows'], indent=2, ensure_ascii=False, default=json_serial_default)
-                except TypeError as e:
+                except TypeError as e: 
                     logger.warning(f"Could not serialize sample_rows for table {item.get('table_name')}: {e}. Sample rows: {item.get('sample_rows')}")
                     sample_rows_str = f"Sample rows for table {item.get('table_name')} contain non-serializable data."
 
@@ -144,38 +110,30 @@ def return_instructions_bigquery() -> str:
         else:
             logger.warning(f"Could not fetch sample data for the target scope: {PROJECT_ID}.{DATASET_NAME} (Tables: {TABLE_NAMES if TABLE_NAMES else 'All'}).")
             samples_string_for_prompt = f"Could not fetch sample data for the target scope: {PROJECT_ID}.{DATASET_NAME} (Tables: {TABLE_NAMES if TABLE_NAMES else 'All'})."
-            
-    # 3. Fetch Join Aspects
-    # fetch_join_aspects uses constants (PROJECT_ID, LOCATION, DATASET_NAME, TABLE_NAMES, ASPECT_TYPE_ID) internally
-    join_aspects_raw = fetch_join_aspects()
-    join_aspects_string_for_prompt = ""
-    if join_aspects_raw:
-        logger.info(f"Join aspects found ({len(join_aspects_raw)} entries). Formatting for prompt.")
-        formatted_join_aspects = []
-        for aspect_item in join_aspects_raw:
-            try:
-                # The 'join_info' should already be a dict after conversion in fetch_join_aspects
-                aspect_str = json.dumps(aspect_item.get('join_info'), indent=2, ensure_ascii=False, default=json_serial_default)
-                formatted_join_aspects.append(
-                    f"Join aspect for table `{aspect_item.get('source_table_name', aspect_item.get('source_table_entry_name'))}`:\n"
-                    f"```json\n{aspect_str}\n```"
-                )
-            except TypeError as e:
-                logger.warning(f"Could not serialize join aspect: {e}. Aspect item: {aspect_item}")
-                formatted_join_aspects.append(
-                    f"Join aspect for table `{aspect_item.get('source_table_name', aspect_item.get('source_table_entry_name'))}` contains non-serializable data."
-                )
-        join_aspects_string_for_prompt = "\n\n---\n\n".join(formatted_join_aspects) if formatted_join_aspects else "No displayable join aspect information found."
-    else:
-        logger.info("No join aspects found. SQL generation will rely on fallback logic or user clarification for joins.")
-        join_aspects_string_for_prompt = "Join relationship aspects are not available. The agent will attempt to infer joins based on CRITICAL JOINING LOGIC & CONTEXT (Fallback) or ask for clarification if needed."
       
-    # 4. Format the final instruction string using the template loaded from YAML
-    final_instruction = BASE_INSTRUCTION_TEMPLATE.format(
-        table_ddls=table_ddls_string_for_prompt,
+    # 3. Format the final instruction string
+    # Load instruction template from YAML
+    try:
+        with open('data_agent/instructions.yaml', 'r') as f:
+            instructions_yaml = yaml.safe_load(f)
+            instruction_template_from_yaml = instructions_yaml.get('INSTRUCTION_TEMPLATE', '')
+            if not instruction_template_from_yaml:
+                logger.error("INSTRUCTION_TEMPLATE not found in instructions.yaml")
+                # Fallback or raise error? For now, let's use a default message or raise.
+                # Let's raise an error for now to make it explicit if the YAML is missing the key.
+                raise ValueError("INSTRUCTION_TEMPLATE key missing in instructions.yaml")
+    except FileNotFoundError:
+        logger.error("instructions.yaml not found.")
+        raise FileNotFoundError("instructions.yaml not found.")
+    except yaml.YAMLError as e:
+        logger.error(f"Error loading instructions.yaml: {e}")
+        raise yaml.YAMLError(f"Error loading instructions.yaml: {e}")
+
+    # 3. Format the final instruction string
+    final_instruction = instruction_template_from_yaml.format(
+        table_metadata=table_metadata_string_for_prompt,
         data_profiles=data_profiles_string_for_prompt,
-        samples=samples_string_for_prompt,
-        join_aspects=join_aspects_string_for_prompt
+        samples=samples_string_for_prompt
     )
     
     return final_instruction

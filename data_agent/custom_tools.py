@@ -16,9 +16,12 @@
 import collections
 from google.cloud import bigquery, dataplex_v1
 from google.cloud.bigquery.table import TableReference 
-from .constants import PROJECT_ID, DATASET_NAME, TABLE_NAMES, DATA_PROFILES_TABLE_FULL_ID, LOCATION, ASPECT_TYPE_ID
+from .constants import PROJECT_ID, DATASET_NAME, TABLE_NAMES, DATA_PROFILES_TABLE_FULL_ID, LOCATION
 import time
 import logging
+from proto.marshal.collections.repeated import RepeatedComposite
+from proto.marshal.collections.maps import MapComposite
+
 
 # --- Logging Configuration ---
 logging.basicConfig(
@@ -78,102 +81,7 @@ def execute_bigquery_query(sql_query: str) -> list[dict]:
 
         return []
 
-def get_table_ddl_strings() -> list[dict]:
-    """
-    Fetches the DDL strings, table type, and creation time
-    for specified base tables, or all base tables if no list is provided,
-    in the given Google BigQuery project and dataset.
 
-    Args:
-        project_id: The Google Cloud project ID.
-        dataset_name: The BigQuery dataset ID.
-        table_names_list: An optional list of table names. If provided, DDLs
-                          will be fetched only for these tables. If None or empty,
-                          DDLs for all base tables in the dataset will be fetched.
-
-    Returns:
-        A list of dictionaries, where each dictionary contains:
-            - 'table_type': The type of the table (e.g., 'BASE TABLE').
-            - 'creation_time': The timestamp of when the table was created.
-            - 'ddl': The raw DDL string for the table.
-        Returns an empty list if no tables are found or if an error occurs.
-    """
-    start_time = time.time()
-    if TABLE_NAMES and len(TABLE_NAMES) > 0:
-        logger.info(
-            f"Starting to fetch DDL strings for specified tables in {PROJECT_ID}.{DATASET_NAME}: {TABLE_NAMES}"
-        )
-    else:
-        logger.info(
-            f"Starting to fetch DDL strings for all base tables in {PROJECT_ID}.{DATASET_NAME}"
-        )
-
-    all_table_ddls = []
-    client = bigquery.Client(project=PROJECT_ID)
-
-    # Base SQL query to fetch basic table information including the DDL string
-    # We still select table_name for logging and potential internal use,
-    # but it won't be in the final returned dictionary per user request.
-    base_query = f"""
-        SELECT
-            table_catalog,
-            table_schema,
-            table_name, 
-            table_type,
-            creation_time,
-            ddl  -- The DDL string for the table
-        FROM
-            `{PROJECT_ID}.{DATASET_NAME}.INFORMATION_SCHEMA.TABLES`
-        WHERE
-            table_type = 'BASE TABLE'  -- Target only base tables (excluding views, etc.)
-    """
-
-    # Add condition for specific table names if provided
-    if TABLE_NAMES and len(TABLE_NAMES) > 0:
-        # Format table names for the IN clause: ('table1', 'table2', ...)
-        formatted_table_names = ", ".join([f"'{name}'" for name in TABLE_NAMES])
-        base_query += f" AND table_name IN ({formatted_table_names})"
-
-    base_query += " ORDER BY table_name;"
-    final_query = base_query
-
-    logger.debug(f"Executing BigQuery DDL query: {final_query}")
-
-    try:
-        query_job = client.query(final_query)
-        results = query_job.result()  # Wait for the query to complete
-
-        for row in results:
-            if not row.ddl:
-                logger.warning(f"DDL string is empty for table '{row.table_name}'. Skipping.") # row.table_name is available from query
-                continue
-
-            # Construct the dictionary with only the requested fields
-            table_info = {
-                "table_catalog": row.table_catalog,
-                "table_schema": row.table_schema,
-                "table_name": row.table_name,
-                "table_type": row.table_type,
-                "creation_time": row.creation_time,
-                "ddl": row.ddl
-            }
-            all_table_ddls.append(table_info)
-
-        end_time = time.time()
-        duration = end_time - start_time
-        logger.info(
-            f"--- Successfully fetched DDL strings for {len(all_table_ddls)} tables (Duration: {duration:.2f} seconds) ---"
-        )
-        return all_table_ddls
-
-    except Exception as e:
-        end_time = time.time()
-        duration = end_time - start_time
-        logger.error(
-            f"--- Failed to fetch DDL strings after {duration:.2f} seconds ---",
-            exc_info=True  # Automatically add exception info (like traceback)
-        )
-        return []
     
 def fetch_bigquery_data_profiles() -> list[dict]:
     """
@@ -302,6 +210,7 @@ def fetch_sample_data_for_tables(
         A list of dictionaries, where each dictionary contains 'table_name' (fully qualified) 
         and 'sample_rows'. Returns an empty list if no data can be fetched or an error occurs.
     """
+    start_time = time.time()
     sample_data_results: list[dict] = [] 
     
     # Use constants directly
@@ -366,43 +275,55 @@ def fetch_sample_data_for_tables(
             logger.error(f"Error fetching sample data for table {full_table_name} using list_rows: {e}", exc_info=True)
             # Continue processing other tables if one fails
             continue
+    
+    end_time = time.time()
+    duration = end_time - start_time
+    logger.info(
+        f"--- Successfully fetched {len(sample_data_results)} sample data "
+        f"(Duration: {duration:.2f} seconds) ---"
+    )  
             
     return sample_data_results
 
-# --- function to fetch join aspects ---
-def fetch_join_aspects() -> list[dict]: # Removed arguments
+
+
+def convert_proto_to_dict(obj):
+    # if the type is MapComposite 
+    if isinstance(obj, MapComposite):
+        return {k: convert_proto_to_dict(v) for k, v in obj.items()}
+    # if the type is RepeatedComposite
+    elif isinstance(obj, RepeatedComposite):
+        return [convert_proto_to_dict(elem) for elem in obj]
+    # All other types
+    else:
+        return obj
+
+
+def fetch_table_entry_metadata() -> list[dict]:
     """
-    Fetches specified Dataplex Aspects for BigQuery table entries using constants.
-    If TABLE_NAMES constant is empty, attempts to fetch for all tables in the DATASET_NAME.
+    Fetches complete metadata (schema, tags, aspects, etc.) for table entries from Dataplex Catalog using EntryView.FULL.
+    If TABLE_NAMES is empty, fetches for all tables; otherwise, fetches only for specified tables.
+    Returns: List of entry dictionaries with formatted metadata including all aspects
     """
-    # Use constants directly
+    start_time = time.time()
     project_id_val = PROJECT_ID
     location_val = LOCATION
     dataset_id_val = DATASET_NAME
-    table_names_val = TABLE_NAMES # This is a list from constants
-    aspect_type_id_val=ASPECT_TYPE_ID
+    table_names_val = TABLE_NAMES
 
     logger.info(
-        f"Fetching join aspects for project='{project_id_val}', location='{location_val}', "
-        f"dataset='{dataset_id_val}', tables='{table_names_val if table_names_val else 'All'}', "
-        f"aspect_type_id='{aspect_type_id_val}'"
+        f"Fetching ALL entry metadata for project='{project_id_val}', location='{location_val}', "
+        f"dataset='{dataset_id_val}', tables='{table_names_val if table_names_val else 'All'}'"
     )
-    all_join_aspects_data: list[dict] = []
-    
-    if not all([project_id_val, location_val, dataset_id_val, aspect_type_id_val]):
-        logger.error("One or more required constants (PROJECT_ID, LOCATION, DATASET_NAME, ASPECT_TYPE_ID) are not set.")
-        return all_join_aspects_data
+    all_entry_metadata: list[dict] = []
 
     try:
-        # Use synchronous client for potentially simpler integration in existing sync code
         client = dataplex_v1.CatalogServiceClient()
     except Exception as e:
         logger.error(f"Failed to create Dataplex CatalogServiceClient: {e}", exc_info=True)
-        return all_join_aspects_data
+        return all_entry_metadata
 
-    full_aspect_type_path = client.aspect_type_path(project_id_val, location_val, aspect_type_id_val)
-    entry_group_name = f"projects/{project_id_val}/locations/{location_val}/entryGroups/@bigquery" # Common for BQ auto-discovery
-
+    entry_group_name = f"projects/{project_id_val}/locations/{location_val}/entryGroups/@bigquery"
     target_entry_names: list[str] = []
 
     if table_names_val and len(table_names_val) > 0:
@@ -412,92 +333,59 @@ def fetch_join_aspects() -> list[dict]: # Removed arguments
     else:
         logger.info(f"Listing all entries in entry group '{entry_group_name}' to find tables in dataset '{dataset_id_val}'.")
         try:
-            list_entries_request = dataplex_v1.ListEntriesRequest(parent=entry_group_name)
-            for entry in client.list_entries(request=list_entries_request):
-                target_entry_names.append(entry.name)
+            search_entries_request = dataplex_v1.SearchEntriesRequest(
+            page_size=100,
+            # Required field, will by default limit search scope to organization under which the project is located
+            name=f"projects/{project_id_val}/locations/global",
+            # Optional field, will further limit search scope only to specified project
+            scope=f"projects/{project_id_val}",
+            query=f"name:projects/{project_id_val}/datasets/{dataset_id_val}/tables/",
+        )
+            for entry in client.search_entries(request=search_entries_request):
+                target_entry_names.append(entry.dataplex_entry.name)
         except Exception as e:
             logger.error(f"Error listing entries for entry group {entry_group_name}: {e}", exc_info=True)
 
     if not target_entry_names:
-        logger.info("No target entries identified for fetching aspects.")
-        return all_join_aspects_data
+        logger.info("No target entries identified for fetching entry metadata.")
+        return all_entry_metadata
 
     for entry_name in target_entry_names:
         try:
-            logger.debug(f"Getting entry: {entry_name} with aspect type: {full_aspect_type_path}")
+            logger.debug(f"Getting entry: {entry_name} with EntryView.ALL")
             get_entry_request = dataplex_v1.GetEntryRequest(
                 name=entry_name,
-                view=dataplex_v1.EntryView.CUSTOM,
-                aspect_types=[full_aspect_type_path]
+                view=dataplex_v1.EntryView.ALL
             )
             entry = client.get_entry(request=get_entry_request)
-
-            retrieved_aspect_object = None
+            
+            # Extract all aspects data
+            aspects_data = {}
             if entry.aspects:
-                # Iterate through the returned aspects. The key might use project number.
-                # The value (Aspect object) contains aspect_type with project number.
-                for aspect_key_in_map, aspect_val_object in entry.aspects.items():
-                    # We check if the suffix of the aspect_type in the value matches our target.
-                    # This handles discrepancies between project_id and project_number in the path.
-                    if aspect_val_object.aspect_type.endswith(f"locations/{location_val}/aspectTypes/{aspect_type_id_val}"):
-                        retrieved_aspect_object = aspect_val_object
-                        logger.debug(f"Found requested aspect for entry '{entry_name}'. Key in map: '{aspect_key_in_map}'. Aspect type in value: '{aspect_val_object.aspect_type}'")
-                        break
-                
-                if not retrieved_aspect_object and entry.aspects:
-                    # Fallback if no exact suffix match but aspects were returned (should be rare if GetEntryRequest filter works)
-                    logger.warning(f"Could not definitively match aspect by suffix for entry '{entry_name}'. Taking the first aspect. Available keys: {list(entry.aspects.keys())}")
-                    retrieved_aspect_object = list(entry.aspects.values())[0]
-
-            if retrieved_aspect_object:
-                aspect = retrieved_aspect_object 
-                aspect_data_dict = {}
-                
-                if hasattr(aspect, 'data') and aspect.data:
-                    for key, value_wrapper_proto in aspect.data.items():
-                        aspect_data_dict[key]=convert_proto_to_dict(value_wrapper_proto)
-
-                simple_table_name=""
-                entity_parts = entry_name.split('/')
-                if len(entity_parts) >= 7 and \
-                    entity_parts[8] == 'projects' and \
-                    entity_parts[10] == 'datasets' and \
-                    entity_parts[12] == 'tables':
-        
-                        project_id = entity_parts[9]
-                        dataset_id = entity_parts[11]
-                        table_name = entity_parts[13]
-
-                        simple_table_name =f"{project_id}.{dataset_id}.{table_name}"
-                else:
-                    # Handling logic for unexpected formats.
-                    logger.info(f"Invalid path format, cannot extract full name : {entry_name}")
-                    simple_table_name = entity_parts[-1]
-
-                all_join_aspects_data.append({
-                    "source_table_name": simple_table_name, 
-                    #"source_table_entry_name": entry_name,
-                    "join_info": aspect_data_dict 
-                })
-
-                logger.debug(f"Successfully fetched aspect '{aspect_type_id_val}' for entry '{entry_name}'.")
-            else:
-                logger.debug(f"Aspect '{aspect_type_id_val}' not found for entry '{entry_name}'.")
-
+                for aspect_key, aspect in entry.aspects.items():
+                    aspect_data_dict = {}
+                    if hasattr(aspect, 'data') and aspect.data:
+                        for key, value_wrapper_proto in aspect.data.items():
+                            aspect_data_dict[key] = convert_proto_to_dict(value_wrapper_proto)
+                    if aspect_data_dict:
+                        aspects_data[aspect_key] = aspect_data_dict
+            
+            # Create metadata dictionary with all aspects
+            metadata = {
+                'table_name': entry_name.split('/')[-1],
+                'aspects': aspects_data
+            }     
+  
+            all_entry_metadata.append(metadata)
+            logger.debug(f"Fetched ALL entry metadata for '{entry_name}'")
         except Exception as e:
-            logger.error(f"Error fetching aspect for entry {entry_name}: {e}", exc_info=True)
-            continue 
+            logger.error(f"Error fetching FULL entry metadata for entry {entry_name}: {e}", exc_info=True)
+            continue
 
-    logger.info(f"Finished fetching join aspects. Found {len(all_join_aspects_data)} aspects.")
-    return all_join_aspects_data
-
-def convert_proto_to_dict(obj):
-    # if the type is MapComposite 
-    if isinstance(obj, collections.abc.MutableMapping):
-        return {k: convert_proto_to_dict(v) for k, v in obj.items()}
-    # if the type is list or tuple (in case MapComposite is in list or tuple)
-    elif isinstance(obj, (list, tuple)):
-        return [convert_proto_to_dict(elem) for elem in obj]
-    # All other types
-    else:
-        return obj
+    end_time = time.time()
+    duration = end_time - start_time
+    logger.info(
+        f"--- Successfully fetched {len(all_entry_metadata)} entry metadata "
+        f"(Duration: {duration:.2f} seconds) ---"
+    )    
+    return all_entry_metadata
