@@ -1,6 +1,6 @@
 import logging
 from google.cloud import bigquery
-from data_agent.constants import PROJECT_ID, DATASET_NAME
+from data_agent.constants import PROJECT_ID, DATASET_NAME, TABLE_NAMES
 
 def get_table_description(table_name: str) -> str:
     """Fetches the description for a given table from BigQuery."""
@@ -12,6 +12,83 @@ def get_table_description(table_name: str) -> str:
     except Exception as e:
         logging.error(f"Error fetching table description for {table_name}: {e}")
         return ""
+
+def get_table_ddl_strings() -> list[dict]:
+    """
+    Fetches the DDL strings, table type, and creation time
+    for specified base tables, or all base tables if no list is provided,
+    in the given Google BigQuery project and dataset.
+
+    Args:
+        project_id: The Google Cloud project ID.
+        dataset_name: The BigQuery dataset ID.
+        table_names_list: An optional list of table names. If provided, DDLs
+                          will be fetched only for these tables. If None or empty,
+                          DDLs for all base tables in the dataset will be fetched.
+
+    Returns:
+        A list of dictionaries, where each dictionary contains:
+            - 'table_type': The type of the table (e.g., 'BASE TABLE').
+            - 'creation_time': The timestamp of when the table was created.
+            - 'ddl': The raw DDL string for the table.
+        Returns an empty list if no tables are found or if an error occurs.
+    """
+    all_table_ddls = []
+    client = bigquery.Client(project=PROJECT_ID)
+
+    # Base SQL query to fetch basic table information including the DDL string
+    # We still select table_name for logging and potential internal use,
+    # but it won't be in the final returned dictionary per user request.
+    base_query = f"""
+        SELECT
+            table_catalog,
+            table_schema,
+            table_name, 
+            table_type,
+            creation_time,
+            ddl  -- The DDL string for the table
+        FROM
+            `{PROJECT_ID}.{DATASET_NAME}.INFORMATION_SCHEMA.TABLES`
+        WHERE
+            table_type = 'BASE TABLE'  -- Target only base tables (excluding views, etc.)
+    """
+
+    # Add condition for specific table names if provided
+    if TABLE_NAMES and len(TABLE_NAMES) > 0:
+        # Format table names for the IN clause: ('table1', 'table2', ...)
+        formatted_table_names = ", ".join([f"'{name}'" for name in TABLE_NAMES])
+        base_query += f" AND table_name IN ({formatted_table_names})"
+
+    base_query += " ORDER BY table_name;"
+    final_query = base_query
+
+    try:
+        query_job = client.query(final_query)
+        results = query_job.result()  # Wait for the query to complete
+
+        for row in results:
+            if not row.ddl:
+                continue
+
+            # Construct the dictionary with only the requested fields
+            table_info = {
+                "table_catalog": row.table_catalog,
+                "table_schema": row.table_schema,
+                "table_name": row.table_name,
+                "table_type": row.table_type,
+                "creation_time": row.creation_time,
+                "ddl": row.ddl
+            }
+            all_table_ddls.append(table_info)
+
+        return all_table_ddls
+
+    except Exception as e:
+        print(
+            f"--- Failed to fetch DDL strings ---",
+            exc_info=True  # Automatically add exception info (like traceback)
+        )
+        return []
 
 def get_total_rows(table_name: str) -> int:
     """Fetches the total number of rows for a given table from BigQuery."""
