@@ -136,6 +136,7 @@ def fetch_bigquery_data_profiles() -> list[dict]:
             min_value,
             max_value,
             top_n,
+            percent_unique
     """
 
     from_clause = f"FROM `{profiles_table_id}`"
@@ -197,9 +198,7 @@ def fetch_bigquery_data_profiles() -> list[dict]:
             f"--- Successfully fetched {num_profiles_fetched} column profiles "
             f"(Duration: {duration:.2f} seconds) ---"
         )
-        print('----------------------------')
-        print(profiles_data)
-        print('----------------------------')
+
         return profiles_data
 
     except Exception as e:
