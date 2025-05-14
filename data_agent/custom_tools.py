@@ -130,22 +130,12 @@ def fetch_bigquery_data_profiles() -> list[dict]:
             data_source.table_id AS source_table_id,
             column_name,
             column_type,
-            column_mode,
             percent_null,
-            percent_unique,
             min_string_length,
             max_string_length,
-            average_string_length,
             min_value,
             max_value,
-            average_value,
-            standard_deviation,
-            quartile_lower,
-            quartile_median,
-            quartile_upper,
             top_n,
-            job_rows_scanned,
-            job_end_time
     """
 
     from_clause = f"FROM `{profiles_table_id}`"
@@ -178,8 +168,27 @@ def fetch_bigquery_data_profiles() -> list[dict]:
         query_job = client.query(final_query, job_config=job_config)
         results = query_job.result()  # Wait for the query to complete
 
-        for row in results:
-            profiles_data.append(dict(row.items()))
+        # Convert all rows to dictionaries first
+        raw_profiles_data = [dict(row.items()) for row in results]
+        
+        profiles_data = []  # Initialize the final list for filtered profiles
+        for profile in raw_profiles_data:
+            percent_null_value = profile.get('percent_null')
+            description_value = profile.get('description')
+
+            remove_profile = False
+            reason = ""
+
+            # Check condition 1: percent_null > 80
+            if isinstance(percent_null_value, (float, int)) and percent_null_value > 90:
+                remove_profile = True
+                reason = f"percent_null > 80% (Value: {percent_null_value}%)"
+
+            if remove_profile:
+                continue  # Skip adding this profile to the final list
+            
+            # Add profile if it doesn't meet any removal condition
+            profiles_data.append(profile)
         
         num_profiles_fetched = len(profiles_data)
         end_time = time.time()
@@ -188,6 +197,9 @@ def fetch_bigquery_data_profiles() -> list[dict]:
             f"--- Successfully fetched {num_profiles_fetched} column profiles "
             f"(Duration: {duration:.2f} seconds) ---"
         )
+        print('----------------------------')
+        print(profiles_data)
+        print('----------------------------')
         return profiles_data
 
     except Exception as e:
@@ -387,5 +399,5 @@ def fetch_table_entry_metadata() -> list[dict]:
     logger.info(
         f"--- Successfully fetched {len(all_entry_metadata)} entry metadata "
         f"(Duration: {duration:.2f} seconds) ---"
-    )    
+    )
     return all_entry_metadata
