@@ -112,16 +112,35 @@ def return_instructions_bigquery() -> str:
             samples_string_for_prompt = f"Could not fetch sample data for the target scope: {PROJECT_ID}.{DATASET_NAME} (Tables: {TABLE_NAMES if TABLE_NAMES else 'All'})."
       
     # 3. Format the final instruction string
-    # Load instruction template from YAML
+    # Load instruction template sections from YAML
     try:
         with open('../data_agent/instructions.yaml', 'r') as f: #assuming gunicorn with chdir to backend
             instructions_yaml = yaml.safe_load(f)
-            instruction_template_from_yaml = instructions_yaml.get('INSTRUCTION_TEMPLATE', '')
-            if not instruction_template_from_yaml:
-                logger.error("INSTRUCTION_TEMPLATE not found in instructions.yaml")
-                # Fallback or raise error? For now, let's use a default message or raise.
-                # Let's raise an error for now to make it explicit if the YAML is missing the key.
-                raise ValueError("INSTRUCTION_TEMPLATE key missing in instructions.yaml")
+            overall_workflow = instructions_yaml.get('overall_workflow', '')
+            bigquery_data_schema_and_context = instructions_yaml.get('bigquery_data_schema_and_context', '')
+            table_schema_and_join_information = instructions_yaml.get('table_schema_and_join_information', '')
+            critical_joining_logic_and_context = instructions_yaml.get('critical_joining_logic_and_context', '')
+            data_profile_information = instructions_yaml.get('data_profile_information', '')
+            sample_data = instructions_yaml.get('sample_data', '')
+            usecase_specific_table_information = instructions_yaml.get('usecase_specific_table_information', '')
+            few_shot_examples = instructions_yaml.get('few_shot_examples', '')
+
+            # Concatenate sections in the desired order
+            instruction_template_from_yaml = "\n".join([
+                overall_workflow,
+                bigquery_data_schema_and_context,
+                table_schema_and_join_information,
+                critical_joining_logic_and_context,
+                data_profile_information,
+                sample_data,
+                usecase_specific_table_information,
+                few_shot_examples
+            ])
+
+            if not instruction_template_from_yaml.strip():
+                 logger.error("Instruction template loaded from YAML is empty.")
+                 raise ValueError("Instruction template loaded from YAML is empty.")
+
     except FileNotFoundError:
         logger.error("instructions.yaml not found.")
         raise FileNotFoundError("instructions.yaml not found.")
