@@ -44,11 +44,7 @@ fi
 PORT="${PORT:-8080}"
 
 echo "Attempting to start Gunicorn on port $PORT..."
-<<<<<<< HEAD
 exec gunicorn --chdir backend -w 1 -b 0.0.0.0:$PORT --timeout 300 --preload app:app --log-level info --access-logfile - --error-logfile -
-=======
-exec gunicorn --chdir backend -w 4 -b 0.0.0.0:$PORT --timeout 300 --preload app:app --log-level info --access-logfile - --error-logfile -
->>>>>>> 284dfb7c13a643cebe618f4ec1bc82743978ef39
 # Using '-' for logfiles sends them to stdout/stderr, which is common for containerized apps.
 # If you prefer files: --access-logfile ./logs/gunicorn_access.log --error-logfile ./logs/gunicorn_error.log
 # (Ensure ./logs directory exists and Gunicorn has write permissions)
