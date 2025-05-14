@@ -14,7 +14,8 @@
 
 import datetime
 import logging, json, yaml
-from .custom_tools import execute_bigquery_query, fetch_bigquery_data_profiles, fetch_sample_data_for_tables, fetch_table_entry_metadata
+from .custom_tools import execute_bigquery_query
+from .utils import fetch_bigquery_data_profiles, fetch_sample_data_for_tables, fetch_table_entry_metadata
 from .constants import PROJECT_ID, DATASET_NAME, TABLE_NAMES
 
 # --- Logging Configuration ---

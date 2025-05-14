@@ -14,6 +14,16 @@ else
   echo "Warning: .env file not found. Ensure necessary environment variables are set."
 fi
 
+# --- Database Initialization ---
+echo "Initializing SQLite database..."
+if [ ! -f my_agent_data.db ]; then
+  echo "Creating SQLite database file..."
+  touch my_agent_data.db
+  echo "SQLite database file created."
+else
+  echo "SQLite database file already exists."
+fi
+
 # --- Backend Server Start ---
 echo "Starting backend server with Gunicorn..."
 # Navigate to the backend directory (optional, if app is specified relative to root)
@@ -44,7 +54,7 @@ fi
 PORT="${PORT:-8080}"
 
 echo "Attempting to start Gunicorn on port $PORT..."
-exec gunicorn --chdir backend -w 1 -b 0.0.0.0:$PORT --timeout 300 --preload app:app --log-level info --access-logfile - --error-logfile -
+exec gunicorn --chdir backend -w 4 -b 0.0.0.0:$PORT --timeout 300 --preload app:app --log-level info --access-logfile - --error-logfile -
 # Using '-' for logfiles sends them to stdout/stderr, which is common for containerized apps.
 # If you prefer files: --access-logfile ./logs/gunicorn_access.log --error-logfile ./logs/gunicorn_error.log
 # (Ensure ./logs directory exists and Gunicorn has write permissions)

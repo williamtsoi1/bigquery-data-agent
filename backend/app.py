@@ -22,9 +22,11 @@ except ImportError:
 # ADK components
 try:
     from google.adk.runners import Runner
-    from google.adk.sessions.in_memory_session_service import InMemorySessionService
-    # Removed InMemoryArtifactService import
+    from google.adk.sessions.database_session_service import DatabaseSessionService
+    from google.adk.sessions.in_memory_session_service import InMemorySessionService # Keep this import for conditional usage
+  # Removed InMemoryArtifactService import
     from google.genai import types as genai_types # Re-added genai_types import
+    import sqlalchemy
 except ImportError:
     logging.error("Could not import ADK components. Ensure 'google-adk' is installed.")
     # Define placeholders if ADK is not available, to prevent app crash at import time
@@ -42,10 +44,19 @@ session_service = None
 runner = None
 if Runner and InMemorySessionService and root_agent: # Removed InMemoryArtifactService check
     try:
-        session_service = InMemorySessionService()
+        db_url = "sqlite:///./my_agent_data.db"
+        try:
+            engine = sqlalchemy.create_engine(db_url)
+            # Test the database connection
+            engine.connect()
+            print("Database connection successful.")
+            session_service = DatabaseSessionService(db_url=db_url)
+        except Exception as e:
+            print(f"Failed to connect to the database: {e}")
+            session_service = InMemorySessionService()
         # Removed artifact_service initialization
         runner = Runner(
-            app_name=APP_NAME, # Choose an appropriate app name
+            app_name=APP_NAME,  # Choose an appropriate app name
             agent=root_agent,
             # Removed artifact_service parameter
             session_service=session_service,
