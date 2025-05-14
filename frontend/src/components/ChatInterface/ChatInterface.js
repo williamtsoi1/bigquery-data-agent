@@ -91,27 +91,36 @@ const ChatInterface = () => {
     const messageToSend = messageString.trim(); // Use the passed string or current inputValue
     if (messageToSend === '' || isLoading) return;
 
+    // Prepare conversation history from the current 'messages' state
+    // This represents all messages *before* the new one about to be added.
+    const conversationHistoryForAPI = messages.map(msg => ({
+      role: msg.sender === 'bot' ? 'assistant' : (msg.sender === 'system' ? 'system' : 'user'),
+      message: msg.text // Assuming backend expects 'message' for content in history items
+    }));
+
     const userMessage = { id: Date.now(), text: messageToSend, sender: 'user', timestamp: new Date() };
-    setMessages(prevMessages => [...prevMessages, userMessage]);
+    setMessages(prevMessages => [...prevMessages, userMessage]); // Add new user message to UI state
     setInputValue(''); // Clear input after sending
     setIsLoading(true);
 
     try {
       let requestBody;
-      const currentInputValue = messageToSend; // Use the captured messageToSend
+      const newMessageForAPI = { message: messageToSend, role: 'user' };
 
       if (!sessionId) {
-        console.log("No session ID, creating a new session and sending message...");
+        console.log("No session ID, creating a new session and sending message with history...");
         requestBody = {
           user_id: userId,
-          message: { message: currentInputValue, role: 'user' }
+          message: newMessageForAPI,
+          history: conversationHistoryForAPI
         };
       } else {
-        console.log("Existing session ID, sending message:", sessionId);
+        console.log("Existing session ID, sending message with history:", sessionId);
         requestBody = {
           user_id: userId,
           session_id: sessionId,
-          message: { message: currentInputValue, role: 'user' }
+          message: newMessageForAPI,
+          history: conversationHistoryForAPI
         };
       }
 

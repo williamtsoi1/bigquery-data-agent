@@ -4,7 +4,9 @@ from flask import Flask, send_from_directory, abort, jsonify, request, current_a
 from dotenv import load_dotenv
 import functools
 import time
-# Removed cachetools imports
+
+# Configure logging before other imports to ensure early logging
+logging.basicConfig(level=logging.INFO, format='%(asctime)s - %(name)s - %(levelname)s - %(message)s')
 
 # Load environment variables from .env file in the project root
 # Use an absolute path to ensure it's loaded correctly regardless of the current working directory
@@ -23,40 +25,41 @@ except ImportError:
 try:
     from google.adk.runners import Runner
     from google.adk.sessions.in_memory_session_service import InMemorySessionService
-    # Removed InMemoryArtifactService import
-    from google.genai import types as genai_types # Re-added genai_types import
+    from google.genai import types as genai_types
 except ImportError:
     logging.error("Could not import ADK components. Ensure 'google-adk' is installed.")
     # Define placeholders if ADK is not available, to prevent app crash at import time
     Runner = None
     InMemorySessionService = None
-    # Removed InMemoryArtifactService placeholder
-    genai_types = None # Re-added genai_types placeholder
+    genai_types = None
 
 # Define APP_NAME, USER_ID
 APP_NAME = "data_agent_chatbot"
-USER_ID = "user_1"
+USER_ID = "user_1" # Default user ID if not provided in request
 
 # Initialize ADK services and Runner globally
 session_service = None
 runner = None
-if Runner and InMemorySessionService and root_agent: # Removed InMemoryArtifactService check
+
+if Runner and InMemorySessionService and root_agent:
     try:
         session_service = InMemorySessionService()
-        # Removed artifact_service initialization
         runner = Runner(
-            app_name=APP_NAME, # Choose an appropriate app name
+            app_name=APP_NAME,
             agent=root_agent,
-            # Removed artifact_service parameter
             session_service=session_service,
         )
-        logging.info("ADK Runner initialized successfully.")
+        logging.info("ADK Runner initialized successfully with InMemorySessionService.")
     except Exception as e:
-        logging.error(f"Error initializing ADK Runner: {e}")
+        logging.error(f"Error initializing ADK Runner: {e}", exc_info=True)
         runner = None
         session_service = None
 else:
-    logging.error("ADK Runner could not be initialized due to missing components or root_agent.")
+    missing_components = []
+    if not Runner: missing_components.append("ADK Runner")
+    if not InMemorySessionService: missing_components.append("InMemorySessionService")
+    if not root_agent: missing_components.append("root_agent")
+    logging.error(f"ADK Runner could not be initialized due to missing components: {', '.join(missing_components)}.")
 
 def create_app():
     """Application Factory Function"""
@@ -73,9 +76,9 @@ def create_app():
                         "Static file serving might not work correctly.")
         app.config['FRONTEND_BUILD_DIR'] = None
 
-    # --- Caching Decorator (Restored Original) ---
+    # --- Caching Decorator ---
     def cache(timeout=5):
-        """Simple in-memory cache decorator."""
+        """Simple in-memory cache decorator. Note: This cache is per-worker process."""
         def decorator(f):
             @functools.wraps(f)
             def wrapper(*args, **kwargs):
@@ -103,35 +106,45 @@ def create_app():
 
     @app.route("/api/chat", methods=["POST"])
     async def chat_handler():
-        """Handles a chat turn with the ADK agent."""
-        if not runner or not genai_types or not session_service: # Re-added genai_types check
-            return jsonify({"error": "Chat runner, GenAI types, or Session service not initialized"}), 500
+        """
+        Handles a chat turn with the ADK agent.
+        Uses InMemorySessionService, so sessions are not persisted across worker processes.
+        If a session_id is provided but not found, a new session is created.
+        """
+        if not runner or not genai_types or not session_service:
+            error_msg = "Chat runner, GenAI types, or Session service not initialized."
+            logging.error(error_msg)
+            return jsonify({"error": error_msg}), 500
 
         session_id = None # Initialize session_id to None
         try:
             req_data = request.get_json()
             user_id = req_data.get('user_id') or USER_ID # Use default user ID if not provided
-            session_id = req_data.get('session_id') # Get session_id from request
-            message_text = req_data.get('message', {}).get('message') # Get message text
+            session_id_from_request = req_data.get('session_id') # Get session_id from request
+            message_data = req_data.get('message', {})
+            message_text = message_data.get('message') # Get message text
+            # Get history from request, default to empty list if not provided
+            client_history = req_data.get('history', [])
 
             if not user_id or not message_text:
-                 return jsonify({"error": "user_id and message with 'message' key are required"}), 400
+                 return jsonify({"error": "user_id and message (with 'message' key) are required"}), 400
 
-            # Get or create session using the globally initialized session_service
-            if session_id:
-                logging.info(f"Attempting to retrieve session with ID: {session_id} for user_id: {user_id}")
+            session = None
+            if session_id_from_request:
+                logging.info(f"Attempting to retrieve session with ID: {session_id_from_request} for user_id: {user_id}")
                 session = session_service.get_session(
                     app_name=runner.app_name,
                     user_id=user_id,
-                    session_id=session_id,
+                    session_id=session_id_from_request,
                 )
-                if not session:
-                    logging.warning(f"Session with ID: {session_id} not found for user_id: {user_id}")
-                    return jsonify({"session_id": session_id, "messages": [], "error": "Session not found"}), 404
+                if session:
+                    logging.info(f"Session with ID: {session_id_from_request} retrieved successfully from current worker's memory.")
+                    session_id = session_id_from_request # Use the retrieved session ID
                 else:
-                    logging.info(f"Session with ID: {session_id} retrieved successfully.")
-            else:
-                logging.info(f"No session ID provided, creating a new session for user_id: {user_id}")
+                    logging.warning(f"Session with ID: {session_id_from_request} not found for user_id: {user_id} in current worker's memory. Creating a new session.")
+            
+            # If session was not found (or not provided in the first place), create a new one
+            if not session:
                 session = session_service.create_session(
                     app_name=runner.app_name,
                     user_id=user_id,
@@ -139,19 +152,50 @@ def create_app():
                 session_id = session.id # Set session_id to the newly created session
                 logging.info(f"New session created with ID: {session_id}")
 
+            # If client_history is provided, reconstruct session.history
+            if client_history:
+                reconstructed_history = []
+                for msg in client_history:
+                    role = msg.get('role')
+                    text = msg.get('message')
+                    if not text: # Skip if message text is empty
+                        continue
+
+                    genai_role = None
+                    if role == 'user':
+                        genai_role = 'user'
+                    elif role == 'assistant': # Frontend sends 'assistant' for bot messages
+                        genai_role = 'model'
+                    # Messages with role 'system' or other roles are skipped for LLM history
+
+                    if genai_role:
+                        reconstructed_history.append(genai_types.Content(
+                            parts=[genai_types.Part(text=text)],
+                            role=genai_role
+                        ))
+                session.history = reconstructed_history # Override session history
+                logging.info(f"Session {session_id} history reconstructed with {len(reconstructed_history)} messages from client.")
 
             # Create content for the new message using genai_types
+            # The role for the new message itself is determined by message_data.get('role', 'user')
+            # but for chat, it's typically 'user'.
+            new_message_role = message_data.get('role', 'user')
+            if new_message_role not in ['user', 'model']: # Basic validation
+                logging.warning(f"Invalid role '{new_message_role}' for new message, defaulting to 'user'.")
+                new_message_role = 'user'
+
             new_message_content = genai_types.Content(
                 parts=[genai_types.Part(text=message_text)],
-                role='user' # Assuming user role for incoming messages
+                role=new_message_role
             )
 
             agent_responses = []
             # Use the globally initialized runner
+            # The runner will use the session object, which now contains the history (if provided by client)
             async for event in runner.run_async(
                 user_id=user_id,
-                session_id=session_id,
-                new_message=new_message_content,
+                session_id=session_id, # The session object itself is managed by session_service
+                new_message=new_message_content, # This is the latest message from the user
             ):
                 if hasattr(event, 'content') and event.content and hasattr(event.content, 'parts'):
                     for part in event.content.parts:
@@ -162,22 +206,20 @@ def create_app():
                             })
 
             if not agent_responses:
-                print(f"No text response parts found in ADK events for session {session_id}")
+                logging.warning(f"No text response parts found in ADK events for session {session_id}")
 
             # Return the session_id and messages
             return jsonify({"session_id": session_id, "messages": agent_responses}), 200
 
         except Exception as e:
-            logging.error(f"Error during chat processing: {str(e)}")
-            current_app.logger.exception("Chat processing error details:")
+            logging.error(f"Error during chat processing: {str(e)}", exc_info=True)
             # Include session_id in error response if available
             return jsonify({"session_id": session_id if session_id is not None else "", "messages": [], "error": f"Internal server error: {str(e)}"}), 500
 
     @app.route("/api/tables", methods=["GET"])
-    @cache(timeout=60) # Restored original cache decorator
+    @cache(timeout=60)
     def list_tables():
         """Returns a list of tables from BigQuery."""
-        # Removed TTLCache specific logging
         try:
             from data_agent.custom_tools import get_table_ddl_strings
             from backend.utils import get_table_description, get_total_rows, get_total_column_count
@@ -200,15 +242,14 @@ def create_app():
                 "total_rows": total_rows
             }), 200
         except Exception as e:
-            logging.error(f"Error listing tables: {str(e)}")
+            logging.error(f"Error listing tables: {str(e)}", exc_info=True)
             return jsonify({"error": f"Internal server error: {str(e)}"}), 500
 
     @app.route("/api/table_data", methods=["GET"])
-    @cache(timeout=60) # Restored original cache decorator
+    @cache(timeout=60)
     def get_table_data():
         """Returns data for a specific table from BigQuery."""
         table_name = request.args.get("table_name")
-        # Removed TTLCache specific logging
         if not table_name:
             return jsonify({"error": "Table name is required"}), 400
         try:
@@ -228,7 +269,7 @@ def create_app():
             }), 200
 
         except Exception as e:
-            logging.error(f"Error getting table data: {str(e)}")
+            logging.error(f"Error getting table data: {str(e)}", exc_info=True)
             return jsonify({"error": f"Internal server error: {str(e)}"}), 500
 
     # --- Route to serve specific code files ---
@@ -265,7 +306,7 @@ def create_app():
             logging.error(f"Code file not found: {filepath}")
             return jsonify({"error": "File not found"}), 404
         except Exception as e:
-            logging.error(f"Error reading code file {filepath}: {str(e)}")
+            logging.error(f"Error reading code file {filepath}: {str(e)}", exc_info=True)
             return jsonify({"error": f"Internal server error: {str(e)}"}), 500
 
 
@@ -316,7 +357,6 @@ def create_app():
         return send_from_directory(build_dir, 'asset-manifest.json', mimetype='application/json')
 
 
-    logging.basicConfig(level=logging.INFO)
     app.logger.info("Flask app created and configured.")
 
     # --- Catch-all Route to Serve React App's index.html ---
