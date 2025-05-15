@@ -20,8 +20,6 @@ docs/auto-notebooks
 
 # Ignore mermaid-cli artifacts (for docsphinx markdown mermaid)
 node_modules/
-package-lock.json
-package.json
 
 # Pytorch model
 *.pt
