@@ -57,18 +57,15 @@ def fetch_bigquery_data_profiles() -> list[dict]:
     # Aliasing data_source fields for clarity in the output
     select_clause = """
         SELECT
-            data_source.table_project_id AS source_table_project_id,
-            data_source.dataset_id AS source_dataset_id,
-            data_source.table_id AS source_table_id,
-            column_name,
-            column_type,
+            CONCAT(data_source.table_project_id, '.', data_source.dataset_id, '.', data_source.table_id) AS source_table_id,
+            column_name, 
             percent_null,
+            percent_unique,
             min_string_length,
             max_string_length,
             min_value,
             max_value,
-            top_n,
-            percent_unique
+            top_n
     """
 
     from_clause = f"FROM `{profiles_table_id}`"
@@ -100,7 +97,6 @@ def fetch_bigquery_data_profiles() -> list[dict]:
     try:
         query_job = client.query(final_query, job_config=job_config)
         results = query_job.result()  # Wait for the query to complete
-
         # Convert all rows to dictionaries first
         raw_profiles_data = [dict(row.items()) for row in results]
 

@@ -12,6 +12,7 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
+import os
 import datetime
 import logging, json, yaml
 from .custom_tools import execute_bigquery_query
@@ -114,8 +115,10 @@ def return_instructions_bigquery() -> str:
       
     # 3. Format the final instruction string
     # Load instruction template sections from YAML
+    script_dir = os.path.dirname(os.path.abspath(__file__))
+    yaml_file_path = os.path.join(script_dir, 'instructions.yaml')
     try:
-        with open('../data_agent/instructions.yaml', 'r') as f: #assuming gunicorn with chdir to backend
+        with open(yaml_file_path, 'r') as f: #use absolute path 
             instructions_yaml = yaml.safe_load(f)
             overall_workflow = instructions_yaml.get('overall_workflow', '')
             bigquery_data_schema_and_context = instructions_yaml.get('bigquery_data_schema_and_context', '')

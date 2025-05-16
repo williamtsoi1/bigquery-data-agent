@@ -13,14 +13,54 @@ This project is designed to provide a user interface for interacting with a data
     *   (Add specific tool descriptions here based on `data_agent/custom_tools.py`)
     This architecture demonstrates how agents can be augmented with external capabilities to create more powerful and useful applications.
 
+## Common Prerequisites 
 
+* **Python 3.12.9**: The agent has been tested with Python 3.12.9
+* **Google Cloud SDK (`gcloud`)**: Required for authenticating with Google Cloud services. Install it from [here](https://cloud.google.com/sdk/docs/in
+stall).
+* **Google Cloud Account & Project**: You need a Google Cloud account and a project with the BigQuery API enabled.
+* **Google Generative AI API Key**: You need an API key to use Gemini. Get one from [Google AI Studio](https://aistudio.google.com/app/apikey).
+* **Authenticate with Google Cloud**:
+    This step configures Application Default Credentials (ADC), which the BigQuery Python client library uses to authenticate API requests.
+    ```bash
+    gcloud auth application-default login
+    ```
+    Follow the prompts to log in with your Google account.
+
+* **Set Environment Variables**:
+    Configure the necessary environment variables for the agent.
+    * **`GOOGLE_API_KEY`**: Your API key obtained from Google AI Studio.
+    * **`GOOGLE_GENAI_USE_VERTEXAI`**: Set to `0` to use the standard Gemini API (via AI Studio) or `1` to use Vertex AI. The setup commands indicate you are using the standard API.
+
+    ```bash
+    export GOOGLE_API_KEY='YOUR_API_KEY_HERE'
+    export GOOGLE_GENAI_USE_VERTEXAI=0
+    ```
+    **Important**: Replace `'YOUR_API_KEY_HERE'` with your actual API key. Do not commit your API key directly into your code or version control. Consider using a `.env` file and a library like `python-dotenv` for better key management.
+
+* **Set Constants**:
+    In `data_agent/constants.py`, set appropriate values for constants:
+    * **`PROJECT_ID`**: The Google Cloud Project ID that contains the BigQuery datasets and tables to be analyzed. (e.g., "my-gcp-project-123")
+    * **`LOCATION`**: The geographical location of the BigQuery datasets and tables to be analyzed (e.g., "US", "asia-northeast3")
+    * **`MODEL`**: Identifier for the specific generative model to be used by the agent. (e.g., "gemini-2.5-pro-preview-03-25")
+    * **`TABLE_NAMES`**: Optional list of specific table names within DATASET_NAME. If empty, operations might apply to all tables in the dataset. (e.g., ["orders", "customers"] or [])
+    * **`DATA_PROFILES_TABLE_FULL_ID`**: Optional. Full BigQuery table ID where data profiling results are stored. Set to None or an empty string if not used. (e.g., "my_project.profiling_dataset.all_profiles", None, "")
+
+    ```python
+    MODEL="gemini-2.5-pro-preview-03-25"
+    PROJECT_ID=""
+    LOCATION=""
+    DATASET_NAME="cymbal_telco_dataset"
+    TABLE_NAME=""
+    DATA_PROFILES_TABLE_FULL_ID="cymbal-telco-da.telco_dataset_data_profile.data_profile"
+    ```
 
 ## Minimal Local Setup
 
 For a quick start and testing the core agent functionality with a minimalistic UI, follow these steps:
 
 1.  **Install Python Dependencies:**
-    *   Ensure you have Python installed (Specify required version, e.g., 3.9+).
+    *   Ensure you have Python installed 
     *   Create and activate a virtual environment (optional but recommended):
         ```bash
         python3 -m venv venv
@@ -39,7 +79,7 @@ For a quick start and testing the core agent functionality with a minimalistic U
     *   This will start a minimalistic web interface provided by the `google-adk` for interacting with the agent. Open the provided URL in your web browser.
 
 1.  **Install Python Dependencies:**
-    *   Ensure you have Python installed (Specify required version, e.g., 3.9+).
+    *   Ensure you have Python installed 
     *   Create and activate a virtual environment (optional but recommended):
         ```bash
         python3 -m venv venv
@@ -65,8 +105,8 @@ To run the complete application with the React frontend and Python backend, foll
 
 Before you begin, ensure you have the following installed:
 
-*   **Python:** (Specify required version, e.g., 3.9+)
-*   **Node.js & npm:** (Specify required version, e.g., 16+)
+*   **Python:** The agent has been tested with Python 3.12.9
+*   **Node.js & npm:** The agent has been tested with Node.js v23.11.0
 *   **Git:** For cloning the repository.
 *   **Google Cloud SDK:** Ensure `gcloud` is installed and authenticated (`gcloud auth login`).
 *   **Permissions:** Your authenticated user or service account needs permissions to use Cloud Build, Artifact Registry, and Cloud Run within your GCP project.
@@ -107,28 +147,17 @@ Before you begin, ensure you have the following installed:
 
 ### Running the Application
 
-You need to run the backend and frontend servers simultaneously.
+The frontend and backend are integrated into a single server, simplifying the deployment and development process.
 
-1.  **Run the Backend Server:**
-    *   Open a terminal window in the project root directory.
-    *   Activate the virtual environment:
-        ```bash
-        source venv/bin/activate
-        ```
-    *   Start the Python server:
-        ```bash
-        python backend/app.py
-        ```
-    *   The backend should now be running, typically on `http://localhost:5000`. Keep this terminal open.
-2.  **Run the Frontend Server:**
-    *   Open a *new* terminal window in the project root directory.
-    *   Start the Vite development server:
-        ```bash
-        cd frontend
-        npm run dev
-        ```
-    *   The frontend should now be running, typically on `http://localhost:5173`.
-    *   Open the frontend URL in your web browser to use the application.
+To run the entire application (both frontend and backend), you only need to execute a single command from the project root directory:
+
+*   run the following command from the project root directory:
+    ```bash
+    cd frontend && npm run build && cd .. && bash entrypoint.sh
+    ```
+
+*   The server should now be running, typically on `http://localhost:8080`.
+*   Open the frontend URL in your web browser to use the application.
 
 ## Deploy
 
