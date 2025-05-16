@@ -16,9 +16,8 @@ This project is designed to provide a user interface for interacting with a data
 ## Common Prerequisites 
 
 * **Python 3.12.9**: The agent has been tested with Python 3.12.9
-* **Google Cloud SDK (`gcloud`)**: Required for authenticating with Google Cloud services. Install it from [here](https://cloud.google.com/sdk/docs/in
-stall).
-* **Google Cloud Account & Project**: You need a Google Cloud account and a project with the BigQuery API enabled.
+* **Google Cloud SDK (`gcloud`)**: Required for authenticating with Google Cloud services. Install it from [here](https://cloud.google.com/sdk/docs/install).
+* **Google Cloud Account & Project**: You need a Google Cloud account and a project with the BigQuery, Dataplex API enabled.
 * **Google Generative AI API Key**: You need an API key to use Gemini. Get one from [Google AI Studio](https://aistudio.google.com/app/apikey).
 * **Authenticate with Google Cloud**:
     This step configures Application Default Credentials (ADC), which the BigQuery Python client library uses to authenticate API requests.
