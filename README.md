@@ -53,6 +53,14 @@ This project is designed to provide a user interface for interacting with a data
     TABLE_NAME=""
     DATA_PROFILES_TABLE_FULL_ID="cymbal-telco-da.telco_dataset_data_profile.data_profile"
     ```
+* **Metadata Enrichment**:
+    To enhance the agent's understanding and grounding capabilities, it is highly recommended to enrich your BigQuery metadata:
+
+    * **Add Descriptions**: Provide clear descriptions for your BigQuery tables and columns.
+
+    * **Run Data Profile Scans**: Execute [data profile scans](https://cloud.google.com/dataplex/docs/data-profiling-overview) on the tables you intend to analyze. Ensure the results are exported and stored in a BigQuery table by enabling the "Export to BigQuery" option.
+
+    * **Utilize Dataplex Aspects**: Leverage [Dataplex Aspects](https://cloud.google.com/dataplex/docs/enrich-entries-metadata) to add technical and business metadata to your tables. The agent is designed to ground itself on all Aspect information associated with the tables.
 
 ## Minimal Local Setup
 
