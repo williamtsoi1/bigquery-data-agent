@@ -168,3 +168,5 @@ fastapi-backend/scripts/init.sh
 
 env
 custom_venv
+venv
+dataset*

@@ -168,3 +168,4 @@ fastapi-backend/scripts/init.sh
 env
 data
 experiments
+dataset*
