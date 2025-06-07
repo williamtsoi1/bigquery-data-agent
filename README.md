@@ -301,19 +301,18 @@ python3 deploy.py --delete --resource_id=RESOURCE_ID
 
 ## Register the telco data agent to Agent Space
 
-1. Navigate to the AgentSpace Console
-Go to the AgentSpace Console in the Google Cloud Platform.
+1. **Navigate to the AgentSpace Console**
+    * Go to the AgentSpace Console in the Google Cloud Platform.
 
-2. Select Your AgentSpace App
-From the list of available applications, click on the name of the AgentSpace App to which you want to add an agent.
+2. **Select Your AgentSpace App**
+    * From the list of available applications, click on the name of the AgentSpace App to which you want to add an agent.
+    * If you haven't created one yet, create a new AgentSpace App first.
 
-If you haven't created one yet, create a new AgentSpace App first.
-
-3. Add a New Agent
-Once inside your app's dashboard, select Configurations from the left navigation panel.
-Click on the ASSISTANT tab.
-Find the Agents section and click the ADD AN ITEM button.
-Configure the agent settings as shown in the image below, then save your changes.
+3. **Add a New Agent**
+    * Once inside your app's dashboard, select Configurations from the left navigation panel.
+    * Click on the ASSISTANT tab.
+    * Find the Agents section and click the ADD AN ITEM button.
+    * Configure the agent settings as shown in the image below, then save your changes.
 
 ![](frontend/src/assets/agentspace.png)
 
