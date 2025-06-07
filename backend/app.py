@@ -133,7 +133,7 @@ def create_app():
             # Get or create session using the globally initialized session_service
             if session_id:
                 logging.info(f"Attempting to retrieve session with ID: {session_id} for user_id: {user_id}")
-                session = session_service.get_session(
+                session = await session_service.get_session(
                     app_name=runner.app_name,
                     user_id=user_id,
                     session_id=session_id,
@@ -145,13 +145,12 @@ def create_app():
                     logging.info(f"Session with ID: {session_id} retrieved successfully.")
             else:
                 logging.info(f"No session ID provided, creating a new session for user_id: {user_id}")
-                session = session_service.create_session(
+                session = await session_service.create_session(
                     app_name=runner.app_name,
                     user_id=user_id,
                 )
                 session_id = session.id # Set session_id to the newly created session
                 logging.info(f"New session created with ID: {session_id}")
-
 
             # Create content for the new message using genai_types
             new_message_content = genai_types.Content(

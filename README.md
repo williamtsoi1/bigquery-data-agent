@@ -85,25 +85,6 @@ For a quick start and testing the core agent functionality with a minimalistic U
         ```
     *   This will start a minimalistic web interface provided by the `google-adk` for interacting with the agent. Open the provided URL in your web browser.
 
-1.  **Install Python Dependencies:**
-    *   Ensure you have Python installed 
-    *   Create and activate a virtual environment (optional but recommended):
-        ```bash
-        python3 -m venv venv
-        source venv/bin/activate  # On Linux/macOS
-        # venv\Scripts\activate  # On Windows
-        ```
-    *   Install the required Python packages, including the `google-adk`:
-        ```bash
-        pip install -r requirements.txt
-        ```
-2.  **Run the ADK Web UI:**
-    *   With the virtual environment activated (if used), run the following command from the project root directory:
-        ```bash
-        adk web
-        ```
-    *   This will start a minimalistic web interface provided by the `google-adk` for interacting with the agent. Open the provided URL in your web browser.
-
 ## Full-stack Local Setup
 
 To run the complete application with the React frontend and Python backend, follow these steps:
@@ -235,6 +216,108 @@ This script automates the process of building the Docker image using Cloud Build
 
 You will need appropriate GCP permissions and configuration (Project ID, Artifact Registry).
 
+## Deployment on Vertex AI Agent Engine (data_agent only)
+
+To deploy the agent to Google Agent Engine, first follow
+[these steps](https://cloud.google.com/vertex-ai/generative-ai/docs/agent-engine/set-up)
+to set up your Google Cloud project for Agent Engine.
+
+You also need to give BigQuery User, BigQuery Data Viewer, Dataplex Catalog Viewer and Vertex AI User
+permissions to the Reasoning Engine Service Agent. Run the following commands to
+grant the required permissions:
+
+```bash
+export RE_SA="service-${GOOGLE_CLOUD_PROJECT_NUMBER}@gcp-sa-aiplatform-re.iam.gserviceaccount.com"
+gcloud projects add-iam-policy-binding ${GOOGLE_CLOUD_PROJECT} \
+    --member="serviceAccount:${RE_SA}" \
+    --condition=None \
+    --role="roles/bigquery.user"
+gcloud projects add-iam-policy-binding ${GOOGLE_CLOUD_PROJECT} \
+    --member="serviceAccount:${RE_SA}" \
+    --condition=None \
+    --role="roles/bigquery.dataViewer"
+gcloud projects add-iam-policy-binding ${GOOGLE_CLOUD_PROJECT} \
+    --member="serviceAccount:${RE_SA}" \
+    --condition=None \
+    --role="roles/aiplatform.user"
+gcloud projects add-iam-policy-binding ${GOOGLE_CLOUD_PROJECT} \
+    --member="serviceAccount:${RE_SA}" \
+    --condition=None \
+    --role="roles/dataplex.catalogViewer"
+```
+
+Next, you need to create a `.whl` file for your agent. From the root directory, run this command:
+
+```bash
+python3 -m build --wheel --outdir deployment
+```
+
+This will create a file named `telco_data_agent-0.1.0-py3-none-any.whl` in the
+`deployment` directory.
+
+Then run the below command. This will create a staging bucket in your GCP project and deploy the agent to Vertex AI Agent Engine:
+
+```bash
+export GOOGLE_CLOUD_PROJECT=<Agent Engine Project ID>
+export GOOGLE_CLOUD_LOCATION=<Agent Engine Location>
+export GOOGLE_CLOUD_STORAGE_BUCKET=<Agent Engine Staging Bucket>
+export PYTHONPATH=$PYTHONPATH:$(pwd)
+cd deployment && python3 deploy.py --create
+```
+
+When this command returns, if it succeeds it will print an AgentEngine resource
+name that looks something like this:
+```
+projects/************/locations/us-central1/reasoningEngines/7737333693403889664
+```
+The last sequence of digits is the AgentEngine resource ID.
+
+Once you have successfully deployed your agent, you can interact with it
+using the `test_deployment.py` script in the `deployment` directory. Store the
+agent's resource ID in an environment variable and run the following command:
+
+```bash
+export RESOURCE_ID=<Agent Engine Resource ID>
+export USER_ID=<any string>
+python3 test_deployment.py --resource_id=$RESOURCE_ID --user_id=$USER_ID
+```
+
+The session will look something like this:
+```
+Found agent with resource ID: projects/...
+Created session for user ID: sona
+Type 'quit' to exit.
+Input: hi
+Response: Hello! How can I help you today? I can answer questions about subscriber data by querying BigQuery.
+```
+
+Note that this is *not* a full-featured, production-ready CLI; it is just intended to
+show how to use the Agent Engine API to interact with a deployed agent.
+
+To delete the agent, run the following command in the `deployment` directory (using the resource ID returned previously):
+```bash
+python3 deploy.py --delete --resource_id=RESOURCE_ID
+```
+
+## Register the telco data agent to Agent Space
+
+1. Navigate to the AgentSpace Console
+Go to the AgentSpace Console in the Google Cloud Platform.
+
+2. Select Your AgentSpace App
+From the list of available applications, click on the name of the AgentSpace App to which you want to add an agent.
+
+If you haven't created one yet, create a new AgentSpace App first.
+
+3. Add a New Agent
+Once inside your app's dashboard, select Configurations from the left navigation panel.
+Click on the ASSISTANT tab.
+Find the Agents section and click the ADD AN ITEM button.
+Configure the agent settings as shown in the image below, then save your changes.
+
+![](frontend/src/assets/agentspace.png)
+
+
 ## Project Structure
 
 ```
@@ -252,6 +335,9 @@ You will need appropriate GCP permissions and configuration (Project ID, Artifac
 │   ├── custom_tools.py  # Custom tools for the agent
 │   ├── instructions.py  # Instructions for the agent
 │   └── __init__.py
+├── deployment/        # Agent Eigne deployment cripts
+│   ├── deploy.py        # Agent Engine deployment script
+│   └── test_deployment.py  # Deployment test script
 ├── frontend/          # React frontend application
 │   ├── public/          # Static assets
 │   ├── src/             # Source code
