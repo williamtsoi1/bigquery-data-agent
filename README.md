@@ -227,6 +227,9 @@ permissions to the Reasoning Engine Service Agent. Run the following commands to
 grant the required permissions:
 
 ```bash
+export GOOGLE_CLOUD_PROJECT=<Agent Engine Project ID>
+export GOOGLE_CLOUD_LOCATION=<Agent Engine Location>
+export GOOGLE_CLOUD_STORAGE_BUCKET=<Agent Engine Staging Bucket>
 export RE_SA="service-${GOOGLE_CLOUD_PROJECT_NUMBER}@gcp-sa-aiplatform-re.iam.gserviceaccount.com"
 gcloud projects add-iam-policy-binding ${GOOGLE_CLOUD_PROJECT} \
     --member="serviceAccount:${RE_SA}" \
@@ -258,9 +261,6 @@ This will create a file named `telco_data_agent-0.1.0-py3-none-any.whl` in the
 Then run the below command. This will create a staging bucket in your GCP project and deploy the agent to Vertex AI Agent Engine:
 
 ```bash
-export GOOGLE_CLOUD_PROJECT=<Agent Engine Project ID>
-export GOOGLE_CLOUD_LOCATION=<Agent Engine Location>
-export GOOGLE_CLOUD_STORAGE_BUCKET=<Agent Engine Staging Bucket>
 export PYTHONPATH=$PYTHONPATH:$(pwd)
 cd deployment && python3 deploy.py --create
 ```
