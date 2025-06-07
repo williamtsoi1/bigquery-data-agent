@@ -147,7 +147,7 @@ To run the entire application (both frontend and backend), you only need to exec
 *   The server should now be running, typically on `http://localhost:8080`.
 *   Open the frontend URL in your web browser to use the application.
 
-## Deploy
+## Deployment on Google Cloud Run
 
 The project is configured for deployment to Google Cloud Run using Docker and Cloud Build.
 
