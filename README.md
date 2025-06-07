@@ -313,6 +313,7 @@ python3 deploy.py --delete --resource_id=RESOURCE_ID
     * Click on the ASSISTANT tab.
     * Find the Agents section and click the ADD AN ITEM button.
     * Configure the agent settings as shown in the image below, then save your changes.
+    * **Important:** Do not use spaces in the Agent Display Name. Use an underscore (_) instead.
 
 ![](frontend/src/assets/agentspace.png)
 
