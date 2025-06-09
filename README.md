@@ -301,17 +301,25 @@ python3 deploy.py --delete --resource_id=RESOURCE_ID
 
 ## Register the telco data agent to Agent Space
 
-1. **Navigate to the AgentSpace Console**
+1. **Enable the DiscoveryEngine API for the GCP project.**
+
+2. **Enable the Vertex AI user and Vertex AI viewer role in your discoveryengine service account.**
+    * This is required for Agentspace to call your ADK agent. Go to
+IAM in cloud console, search for discoveryengine and add permissions to that
+Service Account. To see the discoveryengine service account you need to check
+the "Include Google-provided role grants" on the IAM console screen.
+
+3. **Navigate to the AgentSpace Console**
     * Go to the AgentSpace Console in the Google Cloud Platform.
 
-2. **Select Your AgentSpace App**
+4. **Select Your AgentSpace App**
     * From the list of available applications, click on the name of the AgentSpace App to which you want to add an agent.
     * If you haven't created one yet, create a new AgentSpace App first.
 
-3. **Add a New Agent**
+5. **Add a New Agent**
     * Once inside your app's dashboard, select Configurations from the left navigation panel.
-    * Click on the ASSISTANT tab.
-    * Find the Agents section and click the ADD AN ITEM button.
+    * Click on the **ASSISTANT** tab.
+    * Find the **Agents** section and click the **ADD AN ITEM** button.
     * Configure the agent settings as shown in the image below, then save your changes.
     * **Important:** Do not use spaces in the Agent Display Name. Use an underscore (_) instead.
 
