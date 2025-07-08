@@ -1,5 +1,6 @@
 import os
 import logging
+import json
 from flask import Flask, send_from_directory, abort, jsonify, request, current_app
 from dotenv import load_dotenv
 import functools
@@ -113,6 +114,24 @@ def create_app():
         return decorator
 
     # --- API Routes ---
+    
+    @app.route("/api/suggested-questions", methods=["GET"])
+    def get_suggested_questions():
+        """Returns the list of suggested questions from a JSON file."""
+        try:
+            # Construct path relative to the current file (app.py)
+            backend_dir = os.path.dirname(os.path.abspath(__file__))
+            json_path = os.path.join(backend_dir, 'suggested_questions.json')
+            with open(json_path, 'r') as f:
+                questions = json.load(f)
+            return jsonify(questions)
+        except FileNotFoundError:
+            logging.error("suggested_questions.json not found.")
+            return jsonify({"error": "Suggested questions file not found."}), 404
+        except Exception as e:
+            logging.error(f"Error reading suggested_questions.json: {e}")
+            return jsonify({"error": "Internal server error"}), 500
+
 
     @app.route("/api/chat", methods=["POST"])
     async def chat_handler():

@@ -26,7 +26,7 @@ const TypingIndicator = () => {
   useEffect(() => {
     const interval = setInterval(() => {
       setCurrentPhraseIndex((prevIndex) => (prevIndex + 1) % phrases.length);
-    }, 5000); // Change phrase every 2 seconds
+    }, 5000); // Change phrase every 5 seconds
 
     return () => clearInterval(interval); // Clean up the interval on component unmount
   }, [phrases.length]);
@@ -47,15 +47,6 @@ const TypingIndicator = () => {
   );
 };
 
-const suggestedQuestions = [
-  { heading: 'Understanding BQ Dataset', question: 'Describe the tables and the data that you can answer questions over.' },
-  { heading: 'Targeted Offers', question: 'What are the top apps used by subscribers using devices with 4G technology vs those with 5G technology in December 2024?'},
-  { heading: 'Increase Revenue', question: 'Which mobile base plans (as of Nov 30th) show the highest combined usage duration (minutes) for VOIP and IM applications during Dec 2024?' },
-  { heading: 'Hyperpersonalization', question: 'How do the top 3 Fibre application categories (by total access time) in December 2024 differ between Enterprise and Consumer customer segments (status as of Nov 30th)?' },
-  { heading: 'Customer Retention', question: 'List the top 3 router models most frequently associated with households reporting poor average signal strength (< -70 dBm) in 2024.' },
-  { heading: 'Cost Allocation', question: 'What percentage of total mobile data traffic (DL+UL, Dec 2024) comes from users with 5G-capable devices (as per Nov 30th status) versus those without?' },
-];
-
 const ChatInterface = () => {
   const [messages, setMessages] = useState([
     { id: 1, text: "Hello! I am Telco DataWise. I can answer business questions over your BigQuery data. How can I assist you today?", sender: 'bot', timestamp: new Date() }
@@ -64,8 +55,29 @@ const ChatInterface = () => {
   const [isLoading, setIsLoading] = useState(false);
   const [sessionId, setSessionId] = useState(null);
   const [userId] = useState(`user_${Date.now()}`); // Simple unique user ID
+  const [suggestedQuestions, setSuggestedQuestions] = useState([]);
 
   const messagesEndRef = useRef(null);
+
+  useEffect(() => {
+    // Fetch suggested questions from the backend when the component mounts
+    const fetchSuggestedQuestions = async () => {
+      try {
+        const response = await fetch('/api/suggested-questions');
+        if (!response.ok) {
+          throw new Error(`HTTP error! status: ${response.status}`);
+        }
+        const data = await response.json();
+        setSuggestedQuestions(data);
+      } catch (error) {
+        console.error("Could not fetch suggested questions:", error);
+        // Optionally, you could set default questions here as a fallback
+      }
+    };
+
+    fetchSuggestedQuestions();
+  }, []); // The empty dependency array ensures this effect runs only once on mount
+
 
   const scrollToBottom = () => {
     messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
@@ -78,11 +90,7 @@ const ChatInterface = () => {
   };
 
   const handleSuggestionClick = (question) => {
-    setInputValue(question); // Set the input value to the suggested question
-    // Programmatically trigger the send message action
-    // We need to simulate the event object or modify handleSendMessage to accept the message directly
-    // Let's modify handleSendMessage to accept an optional message string
-    // handleSendMessage({ preventDefault: () => {} }, question); // Pass a dummy event and the question
+    setInputValue(question);
   };
 
   // Modify handleSendMessage to accept an optional message string
@@ -163,11 +171,11 @@ const ChatInterface = () => {
   };
 
   return (
-    <div className="chat-interface-page"> {/* Renamed for clarity and page-level styling */}
+    <div className="chat-interface-page">
       <header className="page-header chat-page-header">
         <h1>DataWise Agent Chat</h1>
       </header>
-      <div className="chat-interface"> {/* Kept original for existing styles, will adjust CSS */}
+      <div className="chat-interface">
         <div className="chat-messages">
           {messages.map((msg) => (
             <div key={msg.id} className={`message ${msg.sender}`}>
@@ -177,7 +185,7 @@ const ChatInterface = () => {
             </div>
           </div>
         ))}
-        {isLoading && messages[messages.length - 1]?.sender === 'user' && <TypingIndicator />} {/* Conditionally render typing indicator */}
+        {isLoading && messages[messages.length - 1]?.sender === 'user' && <TypingIndicator />}
         <div ref={messagesEndRef} />
       </div>
       <div className="suggested-questions">
