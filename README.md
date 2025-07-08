@@ -9,7 +9,6 @@ This project is a data agent application with a React frontend and a Python back
 ## Table of Contents
 
 - [How it Works](#how-it-works)
-- [Customizing Suggested Questions](#customizing-suggested-questions)
 - [Common Prerequisites](#common-prerequisites)
 - [Minimal Local Setup](#minimal-local-setup)
 - [Full-stack Local Setup](#full-stack-local-setup)
@@ -33,11 +32,6 @@ This project is designed to provide a user interface for interacting with a data
     * (Add specific tool descriptions here based on `data_agent/custom_tools.py`)
     This architecture demonstrates how agents can be augmented with external capabilities to create more powerful and useful applications.
 
----
-
-## Customizing Suggested Questions
-
-The suggested questions that appear on the chat interface are loaded dynamically. To change them, you can edit the `backend/suggested_questions.json` file. The application will load the updated questions when it's run.
 
 ---
 
@@ -178,6 +172,12 @@ To run the entire application (both frontend and backend), you only need to exec
 
 * The server should now be running, typically on `http://localhost:8080`.
 * Open the frontend URL in your web browser to use the application.
+
+---
+
+### Customizing Suggested Questions
+
+The suggested questions that appear on the chat interface are loaded dynamically. To change them, you can edit the `backend/suggested_questions.json` file. The application will load the updated questions when it's run.
 
 ---
 
