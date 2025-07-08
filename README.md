@@ -342,11 +342,7 @@ python3 deploy.py --delete --resource_id=RESOURCE_ID
 
 ---
 
-## Agent Engine vs. Cloud Run: The ADK Deployment Decision Tree
-
-This decision tree provides a logical path from your project's requirements to a recommended deployment platform.
-
-**Start Node:** Begin ADK Agent Deployment Planning.
+## Agent Engine vs. Cloud Run: The ADK Deployment Decision 'Tree'
 
 **Decision 1:** Is your agent intended to be part of a managed, enterprise-wide ecosystem requiring features like a central agent directory (Agentspace) or standardized agent-to-agent (A2A) communication?
 * **If YES:** The strategic value of Agent Engine's ecosystem integrations is paramount.
