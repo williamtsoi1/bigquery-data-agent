@@ -1,17 +1,45 @@
 # Telco Big Data Agent
+
 ![](frontend/src/assets/archi.png)
+
 This project is a data agent application with a React frontend and a Python backend. The agent leverages custom tools to interact with data and provide insights.
+
+---
+
+## Table of Contents
+
+- [How it Works](#how-it-works)
+- [Customizing Suggested Questions](#customizing-suggested-questions)
+- [Common Prerequisites](#common-prerequisites)
+- [Minimal Local Setup](#minimal-local-setup)
+- [Full-stack Local Setup](#full-stack-local-setup)
+- [Deployment on Google Cloud Run](#deployment-on-google-cloud-run)
+- [Deployment on Vertex AI Agent Engine (data_agent only)](#deployment-on-vertex-ai-agent-engine-data_agent-only)
+- [Agent Engine vs. Cloud Run: The ADK Deployment Decision Tree](#agent-engine-vs-cloud-run-the-adk-deployment-decision-tree)
+- [Register the telco data agent to Agent Space](#register-the-telco-data-agent-to-agent-space)
+- [Project Structure](#project-structure)
+- [Solution Architecture](#solution-architecture)
+
+---
 
 ## How it Works
 
 This project is designed to provide a user interface for interacting with a data agent. The backend (`backend/app.py`) dynamically determines the location of the React frontend build files based on the environment.
 
-*   **Frontend:** Developed with React and Vite, the frontend provides a user interface for interacting with the data agent. It features components for chat interface, data preview, horizontal and vertical navigation, and solution architecture. The frontend communicates with the backend through API calls. Key components include `App.js` for the main application and various components in the `frontend/src/components` directory.
-*   **Backend:** The backend is a Python application that serves as the data agent. It exposes API endpoints that the frontend interacts with. The backend's primary function is to process user requests, interact with data sources, and provide responses. The agent logic is implemented in `data_agent/agent.py`.
-*   **Agentic Architecture:** The core intelligence resides in the agent implemented in `data_agent/agent.py`. This agent is designed to understand natural language queries from the user and determine the appropriate actions to take. The agent is equipped with a set of custom tools defined in `data_agent/custom_tools.py`.
-*   **Tools and Function Calling:** The agent's capabilities are extended through the use of custom tools (implemented as Python functions in `data_agent/custom_tools.py`). These tools simulate interactions with various external systems or data sources. Examples of implemented tools include:
-    *   (Add specific tool descriptions here based on `data_agent/custom_tools.py`)
+* **Frontend:** Developed with React and Vite, the frontend provides a user interface for interacting with the data agent. It features components for chat interface, data preview, horizontal and vertical navigation, and solution architecture. The frontend communicates with the backend through API calls. Key components include `App.js` for the main application and various components in the `frontend/src/components` directory.
+* **Backend:** The backend is a Python application that serves as the data agent. It exposes API endpoints that the frontend interacts with. The backend's primary function is to process user requests, interact with data sources, and provide responses. The agent logic is implemented in `data_agent/agent.py`.
+* **Agentic Architecture:** The core intelligence resides in the agent implemented in `data_agent/agent.py`. This agent is designed to understand natural language queries from the user and determine the appropriate actions to take. The agent is equipped with a set of custom tools defined in `data_agent/custom_tools.py`.
+* **Tools and Function Calling:** The agent's capabilities are extended through the use of custom tools (implemented as Python functions in `data_agent/custom_tools.py`). These tools simulate interactions with various external systems or data sources. Examples of implemented tools include:
+    * (Add specific tool descriptions here based on `data_agent/custom_tools.py`)
     This architecture demonstrates how agents can be augmented with external capabilities to create more powerful and useful applications.
+
+---
+
+## Customizing Suggested Questions
+
+The suggested questions that appear on the chat interface are loaded dynamically. To change them, you can edit the `backend/suggested_questions.json` file. The application will load the updated questions when it's run.
+
+---
 
 ## Common Prerequisites 
 
@@ -62,28 +90,32 @@ This project is designed to provide a user interface for interacting with a data
 
     * **Utilize Dataplex Aspects**: Leverage [Dataplex Aspects](https://cloud.google.com/dataplex/docs/enrich-entries-metadata) to add technical and business metadata to your tables. The agent is designed to ground itself on all Aspect information associated with the tables.
 
+---
+
 ## Minimal Local Setup
 
 For a quick start and testing the core agent functionality with a minimalistic UI, follow these steps:
 
 1.  **Install Python Dependencies:**
-    *   Ensure you have Python installed 
-    *   Create and activate a virtual environment (optional but recommended):
+    * Ensure you have Python installed 
+    * Create and activate a virtual environment (optional but recommended):
         ```bash
         python3 -m venv venv
         source venv/bin/activate  # On Linux/macOS
-        # venv\Scripts\activate  # On Windows
+        # venv\\Scripts\\activate  # On Windows
         ```
-    *   Install the required Python packages, including the `google-adk`:
+    * Install the required Python packages, including the `google-adk`:
         ```bash
         pip install -r requirements.txt
         ```
 2.  **Run the ADK Web UI:**
-    *   With the virtual environment activated (if used), run the following command from the project root directory:
+    * With the virtual environment activated (if used), run the following command from the project root directory:
         ```bash
         adk web
         ```
-    *   This will start a minimalistic web interface provided by the `google-adk` for interacting with the agent. Open the provided URL in your web browser.
+    * This will start a minimalistic web interface provided by the `google-adk` for interacting with the agent. Open the provided URL in your web browser.
+
+---
 
 ## Full-stack Local Setup
 
@@ -93,13 +125,13 @@ To run the complete application with the React frontend and Python backend, foll
 
 Before you begin, ensure you have the following installed:
 
-*   **Python:** The agent has been tested with Python 3.12.9
-*   **Node.js & npm:** The agent has been tested with Node.js v23.11.0
-*   **Git:** For cloning the repository.
-*   **Google Cloud SDK:** Ensure `gcloud` is installed and authenticated (`gcloud auth login`).
-*   **Permissions:** Your authenticated user or service account needs permissions to use Cloud Build, Artifact Registry, and Cloud Run within your GCP project.
-*   **APIs Enabled:** Ensure the Cloud Build API, Artifact Registry API, and Cloud Run Admin API are enabled in your GCP project.
-*   **Artifact Registry Repository:** Ensure the Artifact Registry repository specified in `scripts/deploy.sh` (default: `telco-da-repo` in `us-central1`) exists in your project.
+* **Python:** The agent has been tested with Python 3.12.9
+* **Node.js & npm:** The agent has been tested with Node.js v23.11.0
+* **Git:** For cloning the repository.
+* **Google Cloud SDK:** Ensure `gcloud` is installed and authenticated (`gcloud auth login`).
+* **Permissions:** Your authenticated user or service account needs permissions to use Cloud Build, Artifact Registry, and Cloud Run within your GCP project.
+* **APIs Enabled:** Ensure the Cloud Build API, Artifact Registry API, and Cloud Run Admin API are enabled in your GCP project.
+* **Artifact Registry Repository:** Ensure the Artifact Registry repository specified in `scripts/deploy.sh` (default: `telco-da-repo` in `us-central1`) exists in your project.
 
 ### Project Setup
 
@@ -109,26 +141,26 @@ Before you begin, ensure you have the following installed:
     cd data-agent
     ```
 2.  **Backend Setup (Python):**
-    *   **Create and Activate Virtual Environment:**
+    * **Create and Activate Virtual Environment:**
         ```bash
         python3 -m venv venv
         source venv/bin/activate  # On Linux/macOS
-        # venv\Scripts\activate  # On Windows
+        # venv\\Scripts\\activate  # On Windows
         ```
-    *   **Install Python Dependencies:**
+    * **Install Python Dependencies:**
         ```bash
         pip install -r requirements.txt
         ```
 3.  **Frontend Setup (React):**
-    *   **Navigate to Frontend Directory:**
+    * **Navigate to Frontend Directory:**
         ```bash
         cd frontend
         ```
-    *   **Install Node.js Dependencies:**
+    * **Install Node.js Dependencies:**
         ```bash
         npm install
         ```
-    *   **Navigate Back to Root:**
+    * **Navigate Back to Root:**
         ```bash
         cd ..
         ```
@@ -139,13 +171,15 @@ The frontend and backend are integrated into a single server, simplifying the de
 
 To run the entire application (both frontend and backend), you only need to execute a single command from the project root directory:
 
-*   run the following command from the project root directory:
+* run the following command from the project root directory:
     ```bash
     cd frontend && npm run build && cd .. && bash entrypoint.sh
     ```
 
-*   The server should now be running, typically on `http://localhost:8080`.
-*   Open the frontend URL in your web browser to use the application.
+* The server should now be running, typically on `http://localhost:8080`.
+* Open the frontend URL in your web browser to use the application.
+
+---
 
 ## Deployment on Google Cloud Run
 
@@ -167,19 +201,19 @@ Before deploying, ensure you have the following:
 
 1.  **Google Cloud SDK:** Ensure `gcloud` is installed and authenticated (`gcloud auth login`).
 2.  **Required APIs Enabled:** Ensure the following APIs are enabled in your GCP project:
-    *   Cloud Build API
-    *   Artifact Registry API
-    *   Cloud Run Admin API
+    * Cloud Build API
+    * Artifact Registry API
+    * Cloud Run Admin API
 3.  **Required IAM Permissions:** Your authenticated user or service account needs permissions to:
-    *   Submit builds to Cloud Build.
-    *   Push and pull images from Artifact Registry.
-    *   Deploy services to Cloud Run.
-    *   A common approach is to grant roles like `Cloud Build Editor`, `Artifact Registry Administrator`, and `Cloud Run Developer` or more granular permissions as per your organization's security policies.
+    * Submit builds to Cloud Build.
+    * Push and pull images from Artifact Registry.
+    * Deploy services to Cloud Run.
+    * A common approach is to grant roles like `Cloud Build Editor`, `Artifact Registry Administrator`, and `Cloud Run Developer` or more granular permissions as per your organization's security policies.
 4.  **Artifact Registry Repository:** Ensure the Artifact Registry repository specified in `scripts/deploy.sh` (default: `telco-da-repo` in `us-central1`) exists in your project. Create it if it doesn't:
     ```bash
-    gcloud artifacts repositories create telco-da-repo \
-        --repository-format=docker \
-        --location=us-central1 \
+    gcloud artifacts repositories create telco-da-repo \\
+        --repository-format=docker \\
+        --location=us-central1 \\
         --description="Docker repository for Data Agent"
     ```
 
@@ -190,8 +224,8 @@ This script automates the process of building the Docker image using Cloud Build
 **Steps:**
 
 1.  **Configure Project ID:**
-    *   Edit the `scripts/init.sh` file.
-    *   Set the `PROJECT_ID` variable to your actual Google Cloud Project ID.
+    * Edit the `scripts/init.sh` file.
+    * Set the `PROJECT_ID` variable to your actual Google Cloud Project ID.
         ```bash
         # scripts/init.sh
         # Your project name. It acts as a unique identifier.
@@ -201,20 +235,27 @@ This script automates the process of building the Docker image using Cloud Build
         ```
 
 2.  **Run the Deployment Script:**
-    *   Navigate to the project root directory (`data-agent`).
-    *   Make the script executable (if needed): `chmod +x scripts/deploy.sh`
-    *   Execute the script, providing either `app` (for the Flask backend) as an argument:
+    * Navigate to the project root directory (`data-agent`).
+    * Make the script executable (if needed): `chmod +x scripts/deploy.sh`
+    * Execute the script, providing either `app` (for the Flask backend) as an argument:
         ```bash
         # To deploy the Flask backend service:
         ./scripts/deploy.sh app
         ```
     * The script will:
-        *   Source the `PROJECT_ID` from `init.sh`.
-        *   Submit a build to Google Cloud Build using `cloudbuild.yaml`.
-        *   Deploy the built image from Artifact Registry to the corresponding Cloud Run service (`telco-da-app`).
-        *   Output the URL of the deployed service upon success.
+        * Source the `PROJECT_ID` from `init.sh`.
+        * Submit a build to Google Cloud Build using `cloudbuild.yaml`.
+        * Deploy the built image from Artifact Registry to the corresponding Cloud Run service (`telco-da-app`).
+        * Output the URL of the deployed service upon success.
 
 You will need appropriate GCP permissions and configuration (Project ID, Artifact Registry).
+
+### Cloud Run Ingress and Access
+- By default, the `deploy.sh` script configures the Cloud Run service with `--no-allow-unauthenticated`, meaning only authenticated users or services can invoke it.
+- For secure, enterprise-wide access, it is recommended to place the Cloud Run service behind a **Google Cloud Load Balancer**. This allows you to use a custom domain, a managed SSL certificate, and advanced security features like Identity-Aware Proxy (IAP) or Cloud Armor.
+- For internal-only tools (e.g., within Google's Argolis network), you can manually change the ingress settings to "Allow unauthenticated" if needed, but this typically requires modifying the `constraints/iam.allowedPolicyMemberDomains` organization policy. For a more secure setup using a load balancer with IAP, refer to the internal guide: [Argolis - Cloud Run and IAP](https://docs.google.com/document/d/1yTR0hu3XOM6dullXCh7oMbTaFa1K3FHgjKkVmbVLwCo/edit?tab=t.0#heading=h.yrim96394w25).
+
+---
 
 ## Deployment on Vertex AI Agent Engine (data_agent only)
 
@@ -231,21 +272,21 @@ export GOOGLE_CLOUD_PROJECT=<Agent Engine Project ID>
 export GOOGLE_CLOUD_LOCATION=<Agent Engine Location>
 export GOOGLE_CLOUD_STORAGE_BUCKET=<Agent Engine Staging Bucket>
 export RE_SA="service-${GOOGLE_CLOUD_PROJECT_NUMBER}@gcp-sa-aiplatform-re.iam.gserviceaccount.com"
-gcloud projects add-iam-policy-binding ${GOOGLE_CLOUD_PROJECT} \
-    --member="serviceAccount:${RE_SA}" \
-    --condition=None \
+gcloud projects add-iam-policy-binding ${GOOGLE_CLOUD_PROJECT} \\
+    --member="serviceAccount:${RE_SA}" \\
+    --condition=None \\
     --role="roles/bigquery.user"
-gcloud projects add-iam-policy-binding ${GOOGLE_CLOUD_PROJECT} \
-    --member="serviceAccount:${RE_SA}" \
-    --condition=None \
+gcloud projects add-iam-policy-binding ${GOOGLE_CLOUD_PROJECT} \\
+    --member="serviceAccount:${RE_SA}" \\
+    --condition=None \\
     --role="roles/bigquery.dataViewer"
-gcloud projects add-iam-policy-binding ${GOOGLE_CLOUD_PROJECT} \
-    --member="serviceAccount:${RE_SA}" \
-    --condition=None \
+gcloud projects add-iam-policy-binding ${GOOGLE_CLOUD_PROJECT} \\
+    --member="serviceAccount:${RE_SA}" \\
+    --condition=None \\
     --role="roles/aiplatform.user"
-gcloud projects add-iam-policy-binding ${GOOGLE_CLOUD_PROJECT} \
-    --member="serviceAccount:${RE_SA}" \
-    --condition=None \
+gcloud projects add-iam-policy-binding ${GOOGLE_CLOUD_PROJECT} \\
+    --member="serviceAccount:${RE_SA}" \\
+    --condition=None \\
     --role="roles/dataplex.catalogViewer"
 ```
 
@@ -299,6 +340,37 @@ To delete the agent, run the following command in the `deployment` directory (us
 python3 deploy.py --delete --resource_id=RESOURCE_ID
 ```
 
+---
+
+## Agent Engine vs. Cloud Run: The ADK Deployment Decision Tree
+
+This decision tree provides a logical path from your project's requirements to a recommended deployment platform.
+
+**Start Node:** Begin ADK Agent Deployment Planning.
+
+**Decision 1:** Is your agent intended to be part of a managed, enterprise-wide ecosystem requiring features like a central agent directory (Agentspace) or standardized agent-to-agent (A2A) communication?
+* **If YES:** The strategic value of Agent Engine's ecosystem integrations is paramount.
+    * **Recommendation:** Strongly consider **Vertex AI Agent Engine**. Its native integration with Agentspace and the A2A protocol is a core differentiator that cannot be easily replicated on Cloud Run.
+* **If NO:** The agent is more of a standalone service. Proceed to Decision 2.
+
+**Decision 2:** Does your production environment have strict IAM and security policies that prohibit SDK-based deployments and mandate a traditional CI/CD pipeline operating on container images?
+* **If YES:** Your deployment method is dictated by compliance.
+    * **Recommendation:** Your only viable path is **Google Cloud Run** using the manual Dockerfile and gcloud workflow. This is a hard constraint. Begin planning for the development of your own session management and observability solutions.
+* **If NO:** You have the flexibility to choose either platform. Proceed to Decision 3.
+
+**Decision 3:** Is the primary project goal to minimize time-to-market and reduce the operational burden of building and managing agent-specific MLOps features like conversational memory, evaluation pipelines, and tracing?
+* **If YES:** You are prioritizing development velocity and a managed experience.
+    * **Recommendation:** Choose **Vertex AI Agent Engine**. Its suite of built-in, managed services is designed precisely to accelerate development by solving these common problems for you.
+* **If NO:** You are willing to trade some convenience for other benefits like cost or control. Proceed to Decision 4.
+
+**Decision 4:** Do you require fine-grained control over the container environment (e.g., custom system binaries, specific OS packages), or is maximum portability to avoid vendor lock-in a key architectural principle?
+* **If YES:** Flexibility and control are your top priorities.
+    * **Recommendation:** Choose **Google Cloud Run**. Its container-native approach provides the ultimate control and ensures your application remains portable across different environments.
+* **If NO:** Your requirements are flexible and do not necessitate deep customization or portability.
+    * **Recommendation:** Both platforms are technically viable. The choice can be made on secondary factors. **Vertex AI Agent Engine** remains the simpler, more integrated path. **Google Cloud Run** (using the simple `adk deploy` command) is an excellent default for simple, standalone agents where the cost benefits of scale-to-zero are attractive.
+
+---
+
 ## Register the telco data agent to Agent Space
 
 1. **Enable the DiscoveryEngine API for the GCP project.**
@@ -325,6 +397,7 @@ the "Include Google-provided role grants" on the IAM console screen.
 
 ![](frontend/src/assets/agentspace.png)
 
+---
 
 ## Project Structure
 
@@ -335,6 +408,7 @@ the "Include Google-provided role grants" on the IAM console screen.
 ├── .gitignore         # Files ignored by Git
 ├── backend/           # Python backend code
 │   ├── app.py           # Main application file
+│   ├── suggested_questions.json # Suggested questions for the chat interface
 │   ├── utils.py         # Utility functions
 │   └── __init__.py
 ├── data_agent/        # Agent related code
@@ -369,8 +443,8 @@ the "Include Google-provided role grants" on the IAM console screen.
 
 The Flask backend dynamically determines the location of the React frontend build files based on the environment:
 
-*   **Docker:** Inside a Docker container, the backend expects the build files to be located at `/app/frontend_build`. This is because the `Dockerfile` copies the built frontend files to this location.
-*   **Local Development:** When running locally, the backend expects the build files to be located in the `frontend/dist` directory within the project.
+* **Docker:** Inside a Docker container, the backend expects the build files to be located at `/app/frontend_build`. This is because the `Dockerfile` copies the built frontend files to this location.
+* **Local Development:** When running locally, the backend expects the build files to be located in the `frontend/dist` directory within the project.
 
 This logic is implemented in the `create_app` function within `backend/app.py`.
 
@@ -384,6 +458,9 @@ This logic is implemented in the `create_app` function within `backend/app.py`.
         # Locally, point to the actual build output directory in the source tree
         react_build_path = os.path.abspath(os.path.join(os.path.dirname(__file__), '..', 'frontend', 'dist'))
         print(f"Local mode: Determined build directory as: {react_build_path}")
+```
+
+---
 
 ## Solution Architecture
 
@@ -395,72 +472,72 @@ The Data Agent application employs a modern, modular architecture designed for s
 
 The user interface is a single-page application (SPA) built to provide an interactive and responsive experience for users querying the data agent.
 
-*   **Technology Choices:**
-    *   **React:** Chosen for its component-based architecture, which promotes code reusability and maintainability. Its virtual DOM ensures efficient UI updates, leading to a smooth user experience. The large community and ecosystem provide ample resources and libraries.
-    *   **Vite:** Selected as the build tool and development server due to its extremely fast cold server start and Hot Module Replacement (HMR), significantly improving developer productivity. It produces optimized production builds.
-    *   **JavaScript & CSS:** Standard web technologies for building interactive UIs and styling components.
-*   **Purpose:**
-    *   Provides the primary user interaction point via a chat interface.
-    *   Renders data previews and potentially visualizations based on agent responses.
-    *   Includes navigation and structural elements for easy access to different application features.
-*   **Key Features:**
-    *   **Chat Interface:** Enables users to submit natural language queries to the agent and view the conversation history.
-    *   **Data Preview:** Displays structured data returned by the agent, potentially sourced from BigQuery.
-    *   **Architecture Overview:** Presents information about the application's design (this section).
+* **Technology Choices:**
+    * **React:** Chosen for its component-based architecture, which promotes code reusability and maintainability. Its virtual DOM ensures efficient UI updates, leading to a smooth user experience. The large community and ecosystem provide ample resources and libraries.
+    * **Vite:** Selected as the build tool and development server due to its extremely fast cold server start and Hot Module Replacement (HMR), significantly improving developer productivity. It produces optimized production builds.
+    * **JavaScript & CSS:** Standard web technologies for building interactive UIs and styling components.
+* **Purpose:**
+    * Provides the primary user interaction point via a chat interface.
+    * Renders data previews and potentially visualizations based on agent responses.
+    * Includes navigation and structural elements for easy access to different application features.
+* **Key Features:**
+    * **Chat Interface:** Enables users to submit natural language queries to the agent and view the conversation history.
+    * **Data Preview:** Displays structured data returned by the agent, potentially sourced from BigQuery.
+    * **Architecture Overview:** Presents information about the application's design (this section).
 
 ### Backend
 
 The backend serves as the API layer and orchestration engine, handling communication between the frontend and the agentic core.
 
-*   **Technology Choices:**
-    *   **Python:** Selected for its extensive libraries and frameworks suitable for backend development, data manipulation, and AI/ML tasks. Its readability and large community support make it ideal for building the agent and its tools.
-    *   **Flask:** A lightweight and flexible micro-framework for Python, chosen for its simplicity in building the API endpoints required by the frontend. It allows for easy integration with the agentic core and other Python libraries.
-*   **Purpose:**
-    *   Exposes RESTful API endpoints for the frontend to consume.
-    *   Authenticates and authorizes user requests.
-    *   Receives queries from the frontend and passes them to the agentic core.
-    *   Relays the agent's responses back to the frontend.
-    *   Manages application state and configuration.
+* **Technology Choices:**
+    * **Python:** Selected for its extensive libraries and frameworks suitable for backend development, data manipulation, and AI/ML tasks. Its readability and large community support make it ideal for building the agent and its tools.
+    * **Flask:** A lightweight and flexible micro-framework for Python, chosen for its simplicity in building the API endpoints required by the frontend. It allows for easy integration with the agentic core and other Python libraries.
+* **Purpose:**
+    * Exposes RESTful API endpoints for the frontend to consume.
+    * Authenticates and authorizes user requests.
+    * Receives queries from the frontend and passes them to the agentic core.
+    * Relays the agent's responses back to the frontend.
+    * Manages application state and configuration.
 
 ### Agentic Core
 
 This is the brain of the application, responsible for understanding user intent, interacting with data sources, and generating responses.
 
-*   **Technology Choices:**
-    *   **Python:** Leveraged for its strong capabilities in natural language processing and integration with AI/ML models and libraries.
-    *   **Google Agent Development Kit (ADK):** Provides a foundational framework specifically designed for building agents. It simplifies tasks like instruction management, tool definition, and execution flow, allowing developers to focus on the agent's specific logic and capabilities.
-*   **Purpose:**
-    *   Parses and understands natural language queries from users.
-    *   Determines the appropriate action or sequence of actions to fulfill the user's request.
-    *   Utilizes a defined set of "tools" (custom functions) to interact with external systems or data sources like BigQuery.
-    *   Generates informative responses based on the gathered data and analysis.
-*   **Custom Tools:** The agent's functionality is extended through custom Python functions (tools) defined within the agent's codebase. These tools encapsulate specific capabilities, such as querying databases, fetching metadata, or performing calculations, making the agent modular and extensible.
+* **Technology Choices:**
+    * **Python:** Leveraged for its strong capabilities in natural language processing and integration with AI/ML models and libraries.
+    * **Google Agent Development Kit (ADK):** Provides a foundational framework specifically designed for building agents. It simplifies tasks like instruction management, tool definition, and execution flow, allowing developers to focus on the agent's specific logic and capabilities.
+* **Purpose:**
+    * Parses and understands natural language queries from users.
+    * Determines the appropriate action or sequence of actions to fulfill the user's request.
+    * Utilizes a defined set of "tools" (custom functions) to interact with external systems or data sources like BigQuery.
+    * Generates informative responses based on the gathered data and analysis.
+* **Custom Tools:** The agent's functionality is extended through custom Python functions (tools) defined within the agent's codebase. These tools encapsulate specific capabilities, such as querying databases, fetching metadata, or performing calculations, making the agent modular and extensible.
 
 ### Data Interaction: BigQuery Metadata
 
 A key function involves fetching metadata (like table schemas, column names, descriptions) directly from Google BigQuery.
 
-*   **Purpose:** This metadata provides the agent with context about the available data structures.
-*   **Benefit:** By understanding the underlying data schema, the agent can more accurately interpret user queries related to specific data points and formulate precise queries against BigQuery, leading to more relevant and accurate responses.
+* **Purpose:** This metadata provides the agent with context about the available data structures.
+* **Benefit:** By understanding the underlying data schema, the agent can more accurately interpret user queries related to specific data points and formulate precise queries against BigQuery, leading to more relevant and accurate responses.
 
 ### Technology Stack Summary
 
 The chosen technologies create a cohesive and powerful stack:
 
-*   **Frontend:**
-    *   **React:** Component-based UI library for building interactive interfaces.
-    *   **Vite:** Modern frontend tooling for fast development and optimized builds.
-*   **Backend & Agent:**
-    *   **Python:** Versatile language with a rich ecosystem for web development, data science, and AI.
-    *   **Flask:** Minimalist web framework for building the backend API.
-    *   **Google ADK:** Framework for streamlined agent development.
-*   **Data Storage & Analysis:**
-    *   **Google BigQuery:** Scalable, serverless data warehouse used as the primary data source for agent queries and metadata retrieval. Chosen for its performance, cost-effectiveness for large datasets, and seamless integration within the Google Cloud ecosystem.
-*   **Deployment & Operations:**
-    *   **Docker:** Containerization standard for packaging the application and its dependencies, ensuring consistency across environments.
-    *   **Google Cloud Run:** Serverless platform for deploying and scaling containerized applications automatically. Chosen for its ease of use, scalability, and pay-per-use pricing model.
-    *   **Google Cloud Build:** Managed CI/CD service for automating the build, test, and deployment pipeline.
-    *   **Google Artifact Registry:** Secure, private registry for storing and managing Docker container images.
+* **Frontend:**
+    * **React:** Component-based UI library for building interactive interfaces.
+    * **Vite:** Modern frontend tooling for fast development and optimized builds.
+* **Backend & Agent:**
+    * **Python:** Versatile language with a rich ecosystem for web development, data science, and AI.
+    * **Flask:** Minimalist web framework for building the backend API.
+    * **Google ADK:** Framework for streamlined agent development.
+* **Data Storage & Analysis:**
+    * **Google BigQuery:** Scalable, serverless data warehouse used as the primary data source for agent queries and metadata retrieval. Chosen for its performance, cost-effectiveness for large datasets, and seamless integration within the Google Cloud ecosystem.
+* **Deployment & Operations:**
+    * **Docker:** Containerization standard for packaging the application and its dependencies, ensuring consistency across environments.
+    * **Google Cloud Run:** Serverless platform for deploying and scaling containerized applications automatically. Chosen for its ease of use, scalability, and pay-per-use pricing model.
+    * **Google Cloud Build:** Managed CI/CD service for automating the build, test, and deployment pipeline.
+    * **Google Artifact Registry:** Secure, private registry for storing and managing Docker container images.
 
 ### Agentic Nature Explained
 
@@ -480,28 +557,28 @@ A critical aspect of this application's accuracy in translating natural language
 Here's how different types of metadata contribute:
 
 1.  **Data Definition Language (DDL) - Schema Grounding:**
-    *   **Source:** Fetched from BigQuery's `INFORMATION_SCHEMA.TABLES` using the `get_table_ddl_strings` tool.
-    *   **Content:** Provides the fundamental blueprint of the database: exact table names (fully qualified like `project.dataset.table`), column names, precise data types (e.g., `STRING`, `INT64`, `TIMESTAMP`, `DATE`), and crucially, **column descriptions** embedded within the DDL.
-    *   **Impact on NL2SQL:**
-        *   **Accuracy:** Ensures the agent uses correct table/column identifiers and applies appropriate SQL functions based on data types, preventing syntax errors or targeting non-existent fields.
-        *   **Semantic Mapping:** Column descriptions are vital for mapping terms in the user's natural language query (e.g., "customer tenure", "data usage") to the correct schema columns (e.g., `TENURE_MONTHS`, `total_dl_traffic_bytes`).
-        *   **Join Logic:** The instructions derived from the schema guide the agent on using specific encrypted keys (`MSISDN_MASKED`, `MODEM_ID_MASKED`) for accurate joins between tables.
+    * **Source:** Fetched from BigQuery's `INFORMATION_SCHEMA.TABLES` using the `get_table_ddl_strings` tool.
+    * **Content:** Provides the fundamental blueprint of the database: exact table names (fully qualified like `project.dataset.table`), column names, precise data types (e.g., `STRING`, `INT64`, `TIMESTAMP`, `DATE`), and crucially, **column descriptions** embedded within the DDL.
+    * **Impact on NL2SQL:**
+        * **Accuracy:** Ensures the agent uses correct table/column identifiers and applies appropriate SQL functions based on data types, preventing syntax errors or targeting non-existent fields.
+        * **Semantic Mapping:** Column descriptions are vital for mapping terms in the user's natural language query (e.g., "customer tenure", "data usage") to the correct schema columns (e.g., `TENURE_MONTHS`, `total_dl_traffic_bytes`).
+        * **Join Logic:** The instructions derived from the schema guide the agent on using specific encrypted keys (`MSISDN_MASKED`, `MODEM_ID_MASKED`) for accurate joins between tables.
 
 2.  **Data Profiles - Value & Distribution Grounding:**
-    *   **Source:** Fetched from a dedicated BigQuery table (specified by the `DATA_PROFILES_TABLE_FULL_ID` constant, potentially populated by tools like Dataplex data profiling) using the `fetch_bigquery_data_profiles` tool.
-    *   **Content:** Offers statistical insights into the *actual data* within columns: percentage of nulls, uniqueness, value ranges (min/max), distribution metrics (average, standard deviation, quartiles), and the **most frequent values (`top_n`)**.
-    *   **Impact on NL2SQL:**
-        *   **Valid Filtering:** Prevents the agent from generating queries with filter values that don't exist in the data (e.g., filtering on a status 'PENDING' if the `top_n` values only show 'ACTIVE', 'SUSPENDED'). The `min_value`/`max_value` helps validate numerical or date ranges.
-        *   **Ambiguity Resolution:** When a user query is vague (e.g., "high-value customers"), the profiles (e.g., `quartile_upper` for spending) provide context to help the agent ask targeted clarification questions or suggest relevant filter criteria based on actual data distribution.
-        *   **Categorical Understanding:** The `top_n` values are essential for understanding common categories within `STRING` or `INT64` columns, allowing the agent to correctly interpret user requests involving these categories (e.g., mapping "active users" to the correct `SUBSCRIBER_STATUS` values identified in the profile).
-        *   **Example Generation:** As mandated by the instructions, profiles ensure that any *example questions* suggested by the agent use realistic filter values derived from the actual data context (`top_n` or sample data).
+    * **Source:** Fetched from a dedicated BigQuery table (specified by the `DATA_PROFILES_TABLE_FULL_ID` constant, potentially populated by tools like Dataplex data profiling) using the `fetch_bigquery_data_profiles` tool.
+    * **Content:** Offers statistical insights into the *actual data* within columns: percentage of nulls, uniqueness, value ranges (min/max), distribution metrics (average, standard deviation, quartiles), and the **most frequent values (`top_n`)**.
+    * **Impact on NL2SQL:**
+        * **Valid Filtering:** Prevents the agent from generating queries with filter values that don't exist in the data (e.g., filtering on a status 'PENDING' if the `top_n` values only show 'ACTIVE', 'SUSPENDED'). The `min_value`/`max_value` helps validate numerical or date ranges.
+        * **Ambiguity Resolution:** When a user query is vague (e.g., "high-value customers"), the profiles (e.g., `quartile_upper` for spending) provide context to help the agent ask targeted clarification questions or suggest relevant filter criteria based on actual data distribution.
+        * **Categorical Understanding:** The `top_n` values are essential for understanding common categories within `STRING` or `INT64` columns, allowing the agent to correctly interpret user requests involving these categories (e.g., mapping "active users" to the correct `SUBSCRIBER_STATUS` values identified in the profile).
+        * **Example Generation:** As mandated by the instructions, profiles ensure that any *example questions* suggested by the agent use realistic filter values derived from the actual data context (`top_n` or sample data).
 
 3.  **Sample Data - Concrete Examples:**
-    *   **Source:** Fetched directly from tables using `fetch_sample_data_for_tables` tool, primarily used when data profiles are unavailable.
-    *   **Content:** Provides a small number of actual rows from the tables.
-    *   **Impact on NL2SQL:**
-        *   **Format Understanding:** Helps the agent understand the concrete format of values, especially for `STRING`, `DATE`, or `TIMESTAMP` columns.
-        *   **Value Confirmation:** Offers specific examples to confirm potential filter values or aid in clarifying user intent when profiles are missing.
+    * **Source:** Fetched directly from tables using `fetch_sample_data_for_tables` tool, primarily used when data profiles are unavailable.
+    * **Content:** Provides a small number of actual rows from the tables.
+    * **Impact on NL2SQL:**
+        * **Format Understanding:** Helps the agent understand the concrete format of values, especially for `STRING`, `DATE`, or `TIMESTAMP` columns.
+        * **Value Confirmation:** Offers specific examples to confirm potential filter values or aid in clarifying user intent when profiles are missing.
 
 **Integration via Prompting:**
 
