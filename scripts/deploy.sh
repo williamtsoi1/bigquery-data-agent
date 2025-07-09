@@ -103,9 +103,10 @@ gcloud run deploy "$CLOUDRUN_SERVICE_NAME" \
     --platform managed \
     --port 8080 `# Port your container listens on (defined in entrypoint)`\
     --set-env-vars "$ENV_VARS" \
+    --set-secrets=GOOGLE_API_KEY=GOOGLE_API_KEY:latest,\
     --min-instances 1 `# Or adjust as needed` \
-    --max-instances 1 \
-    --allow-unauthenticated # Or use --no-allow-unauthenticated and configure IAM
+    --max-instances 3 \
+    --no-allow-unauthenticated `# Configured IAM` \
 
 # Check if deployment was successful
 if [ $? -ne 0 ]; then

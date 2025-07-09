@@ -400,6 +400,7 @@ Before deploying, ensure you have the following:
         --location=us-central1 \\
         --description="Docker repository for Data Agent"
     ```
+5. **GOGLE_API_KEY in Secret Manager:** Ensure that you have stored the GOOGLE_API_KEY as a secret in Secret Manager.
 
 ### Using the Deployment Script (`scripts/deploy.sh`)
 
