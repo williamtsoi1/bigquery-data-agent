@@ -12,7 +12,7 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-MODEL="gemini-2.5-pro-preview-03-25" # Identifier for the specific generative model to be used by the agent. (e.g., "gemini-2.5-pro-preview-03-25")
+MODEL="gemini-2.5-pro" # Identifier for the specific generative model to be used by the agent. (e.g., "gemini-2.5-pro-preview-03-25")
 # MODEL="gemini-2.5-flash-preview-04-17"
 PROJECT_ID="cymbal-telco-da" # The Google Cloud Project ID that contains the BigQuery datasets and tables to be analyzed. (e.g., "my-gcp-project-123")
 LOCATION="us" # The geographical location of the BigQuery datasets and tables to be analyzed (e.g., "US", "asia-northeast3")
