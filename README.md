@@ -1,581 +1,314 @@
-# Telco Big Data Agent
+# BigQuery Data Agent
 
-![](frontend/src/assets/archi.png)
+![](assets/archi.png)
 
-This project is a data agent application with a React frontend and a Python backend. The agent leverages custom tools to interact with data and provide insights.
+This project contains a configurable and deployable AI agent built with the Google Agent Development Kit (ADK). The agent is designed to answer natural language questions about data stored in Google BigQuery by dynamically generating and executing SQL queries.
 
----
+It can be configured to point to different BigQuery datasets, making it a reusable framework for various data analysis use cases. When deployed, it can automatically register itself with a specified **Agentspace** application.
 
 ## Table of Contents
-- [Project Structure](#project-structure)
-- [Solution Architecture](#solution-architecture)
-- [How it Works](#how-it-works)
-- [Common Prerequisites](#common-prerequisites)
-- [Minimal Local Setup](#minimal-local-setup)
-- [Full-stack Local Setup](#full-stack-local-setup)
-- [Deployment on Google Cloud Run](#deployment-on-google-cloud-run)
-- [Deployment on Vertex AI Agent Engine (data_agent only)](#deployment-on-vertex-ai-agent-engine-data_agent-only)
-- [Agent Engine vs. Cloud Run: The ADK Deployment Decision Tree](#agent-engine-vs-cloud-run-the-adk-deployment-decision-tree)
-- [Register the telco data agent to Agent Space](#register-the-telco-data-agent-to-agent-space)
-
----
-## Project Structure
-
-```
-.
-├── .dockerignore      # Files ignored by Docker build
-├── .gcloudignore      # Files ignored by gcloud commands
-├── .gitignore         # Files ignored by Git
-├── backend/           # Python backend code
-│   ├── app.py           # Main application file
-│   ├── suggested_questions.json # Suggested questions for the chat interface
-│   ├── utils.py         # Utility functions
-│   └── __init__.py
-├── data_agent/        # Agent related code
-│   ├── agent.py         # Agent implementation
-│   ├── constants.py     # Constants
-│   ├── custom_tools.py  # Custom tools for the agent
-│   ├── instructions.py  # Instructions for the agent
-│   └── __init__.py
-├── deployment/        # Agent Eigne deployment cripts
-│   ├── deploy.py        # Agent Engine deployment script
-│   └── test_deployment.py  # Deployment test script
-├── frontend/          # React frontend application
-│   ├── public/          # Static assets
-│   ├── src/             # Source code
-│   │   ├── App.css        # Main application CSS
-│   │   ├── App.js         # Main application component
-│   │   ├── components/    # React components
-│   │   ├── index.css      # Index CSS
-│   │   ├── index.js       # Index JS
-│   │   └── reportWebVitals.js # Web vitals reporting
-│   ├── package.json     # Node.js dependencies and scripts
-│   └── vite.config.js   # Vite configuration
-├── scripts/           # Scripts
-│   ├── deploy.sh      # Deployment script
-│   └── init.sh        # Initialization script
-├── Dockerfile         # Docker configuration
-├── entrypoint.sh      # Entrypoint script
-├── README.md          # This file
-└── requirements.txt   # Python dependencies
-```
-
-
-The Flask backend dynamically determines the location of the React frontend build files based on the environment:
-
-* **Docker:** Inside a Docker container, the backend expects the build files to be located at `/app/frontend_build`. This is because the `Dockerfile` copies the built frontend files to this location.
-* **Local Development:** When running locally, the backend expects the build files to be located in the `frontend/dist` directory within the project.
-
-This logic is implemented in the `create_app` function within `backend/app.py`.
-
-```python
-    react_build_dir_config = None # Initialize config variable
-    if app_env == 'docker':
-        # Inside Docker, use the absolute path where Dockerfile copies the build files
-        react_build_path = '/app/frontend_build'
-        print(f"Docker mode: Determined build directory as: {react_build_path}")
-    else:
-        # Locally, point to the actual build output directory in the source tree
-        react_build_path = os.path.abspath(os.path.join(os.path.dirname(__file__), '..', 'frontend', 'dist'))
-        print(f"Local mode: Determined build directory as: {react_build_path}")
-```
+- [Prerequisites](#prerequisites)
+- [How It Works](#how-it-works)
+- [Key Files and Directories](#key-files-and-directories)
+- [Scripts and Deployment Internals](#scripts-and-deployment-internals)
+- [Dynamic Prompt Construction](#dynamic-prompt-construction)
+- [Data Preparation: The Key to Accuracy](#data-preparation-the-key-to-accuracy)
+- [Enabling Authorization (OAuth 2.0)](#enabling-authorization-oauth-20)
+- [Running the Agent Locally (for Testing)](#running-the-agent-locally-for-testing)
+- [Deployment Methods](#deployment-methods)
+  - [Method 1: 1-Click Deployment via Cloud Build UI (Recommended)](#method-1-1-click-deployment-via-cloud-build-ui-recommended)
+  - [Method 2: Fully Automated CI/CD with Git Triggers](#method-2-fully-automated-cicd-with-git-triggers)
+  - [Method 3: Manual Deployment from Local Machine](#method-3-manual-deployment-from-local-machine)
+- [Observability and Tracing](#observability-and-tracing)
+- [Configuration](#configuration)
 
 ---
 
-## Solution Architecture
+## Prerequisites
 
-### Overview
-
-The Data Agent application employs a modern, modular architecture designed for scalability, maintainability, and a seamless user experience. It consists of three primary layers: a dynamic frontend, a robust backend API, and an intelligent agentic core. This separation of concerns allows for independent development and scaling of each component.
-
-### Frontend
-
-The user interface is a single-page application (SPA) built to provide an interactive and responsive experience for users querying the data agent.
-
-* **Technology Choices:**
-    * **React:** Chosen for its component-based architecture, which promotes code reusability and maintainability. Its virtual DOM ensures efficient UI updates, leading to a smooth user experience. The large community and ecosystem provide ample resources and libraries.
-    * **Vite:** Selected as the build tool and development server due to its extremely fast cold server start and Hot Module Replacement (HMR), significantly improving developer productivity. It produces optimized production builds.
-    * **JavaScript & CSS:** Standard web technologies for building interactive UIs and styling components.
-* **Purpose:**
-    * Provides the primary user interaction point via a chat interface.
-    * Renders data previews and potentially visualizations based on agent responses.
-    * Includes navigation and structural elements for easy access to different application features.
-* **Key Features:**
-    * **Chat Interface:** Enables users to submit natural language queries to the agent and view the conversation history.
-    * **Data Preview:** Displays structured data returned by the agent, potentially sourced from BigQuery.
-    * **Architecture Overview:** Presents information about the application's design (this section).
-
-### Backend
-
-The backend serves as the API layer and orchestration engine, handling communication between the frontend and the agentic core.
-
-* **Technology Choices:**
-    * **Python:** Selected for its extensive libraries and frameworks suitable for backend development, data manipulation, and AI/ML tasks. Its readability and large community support make it ideal for building the agent and its tools.
-    * **Flask:** A lightweight and flexible micro-framework for Python, chosen for its simplicity in building the API endpoints required by the frontend. It allows for easy integration with the agentic core and other Python libraries.
-* **Purpose:**
-    * Exposes RESTful API endpoints for the frontend to consume.
-    * Authenticates and authorizes user requests.
-    * Receives queries from the frontend and passes them to the agentic core.
-    * Relays the agent's responses back to the frontend.
-    * Manages application state and configuration.
-
-### Agentic Core
-
-This is the brain of the application, responsible for understanding user intent, interacting with data sources, and generating responses.
-
-* **Technology Choices:**
-    * **Python:** Leveraged for its strong capabilities in natural language processing and integration with AI/ML models and libraries.
-    * **Google Agent Development Kit (ADK):** Provides a foundational framework specifically designed for building agents. It simplifies tasks like instruction management, tool definition, and execution flow, allowing developers to focus on the agent's specific logic and capabilities.
-* **Purpose:**
-    * Parses and understands natural language queries from users.
-    * Determines the appropriate action or sequence of actions to fulfill the user's request.
-    * Utilizes a defined set of "tools" (custom functions) to interact with external systems or data sources like BigQuery.
-    * Generates informative responses based on the gathered data and analysis.
-* **Custom Tools:** The agent's functionality is extended through custom Python functions (tools) defined within the agent's codebase. These tools encapsulate specific capabilities, such as querying databases, fetching metadata, or performing calculations, making the agent modular and extensible.
-
-### Data Interaction: BigQuery Metadata
-
-A key function involves fetching metadata (like table schemas, column names, descriptions) directly from Google BigQuery.
-
-* **Purpose:** This metadata provides the agent with context about the available data structures.
-* **Benefit:** By understanding the underlying data schema, the agent can more accurately interpret user queries related to specific data points and formulate precise queries against BigQuery, leading to more relevant and accurate responses.
-
-### Technology Stack Summary
-
-The chosen technologies create a cohesive and powerful stack:
-
-* **Frontend:**
-    * **React:** Component-based UI library for building interactive interfaces.
-    * **Vite:** Modern frontend tooling for fast development and optimized builds.
-* **Backend & Agent:**
-    * **Python:** Versatile language with a rich ecosystem for web development, data science, and AI.
-    * **Flask:** Minimalist web framework for building the backend API.
-    * **Google ADK:** Framework for streamlined agent development.
-* **Data Storage & Analysis:**
-    * **Google BigQuery:** Scalable, serverless data warehouse used as the primary data source for agent queries and metadata retrieval. Chosen for its performance, cost-effectiveness for large datasets, and seamless integration within the Google Cloud ecosystem.
-* **Deployment & Operations:**
-    * **Docker:** Containerization standard for packaging the application and its dependencies, ensuring consistency across environments.
-    * **Google Cloud Run:** Serverless platform for deploying and scaling containerized applications automatically. Chosen for its ease of use, scalability, and pay-per-use pricing model.
-    * **Google Cloud Build:** Managed CI/CD service for automating the build, test, and deployment pipeline.
-    * **Google Artifact Registry:** Secure, private registry for storing and managing Docker container images.
-
-### Agentic Nature Explained
-
-The application is "agentic" because it moves beyond simple request-response patterns. The core agent component exhibits autonomy in:
-
-1.  **Understanding Intent:** It interprets the user's goal expressed in natural language.
-2.  **Planning & Tool Use:** It determines which of its available tools (e.g., querying BigQuery, fetching metadata) are needed to achieve that goal and in what order.
-3.  **Execution:** It executes these tools, potentially interacting with external systems.
-4.  **Response Generation:** It synthesizes the results into a coherent, human-readable response.
-
-This approach allows users to interact with complex data systems using simple language, abstracting away the underlying technical details and providing a more intuitive data exploration experience. The Google ADK facilitates building this reasoning and tool-using loop effectively.
-
-### Metadata and Prompt Engineering for Accurate NL2SQL
-
-A critical aspect of this application's accuracy in translating natural language queries into correct SQL lies in its sophisticated use of metadata fetched directly from BigQuery. This metadata serves as the foundation for **prompt engineering**, providing rich context to the underlying language model within the agentic core. This grounding significantly reduces errors and improves the relevance of generated SQL queries.
-
-Here's how different types of metadata contribute:
-
-1.  **Data Definition Language (DDL) - Schema Grounding:**
-    * **Source:** Fetched from BigQuery's `INFORMATION_SCHEMA.TABLES` using the `get_table_ddl_strings` tool.
-    * **Content:** Provides the fundamental blueprint of the database: exact table names (fully qualified like `project.dataset.table`), column names, precise data types (e.g., `STRING`, `INT64`, `TIMESTAMP`, `DATE`), and crucially, **column descriptions** embedded within the DDL.
-    * **Impact on NL2SQL:**
-        * **Accuracy:** Ensures the agent uses correct table/column identifiers and applies appropriate SQL functions based on data types, preventing syntax errors or targeting non-existent fields.
-        * **Semantic Mapping:** Column descriptions are vital for mapping terms in the user's natural language query (e.g., "customer tenure", "data usage") to the correct schema columns (e.g., `TENURE_MONTHS`, `total_dl_traffic_bytes`).
-        * **Join Logic:** The instructions derived from the schema guide the agent on using specific encrypted keys (`MSISDN_MASKED`, `MODEM_ID_MASKED`) for accurate joins between tables.
-
-2.  **Data Profiles - Value & Distribution Grounding:**
-    * **Source:** Fetched from a dedicated BigQuery table (specified by the `DATA_PROFILES_TABLE_FULL_ID` constant, potentially populated by tools like Dataplex data profiling) using the `fetch_bigquery_data_profiles` tool.
-    * **Content:** Offers statistical insights into the *actual data* within columns: percentage of nulls, uniqueness, value ranges (min/max), distribution metrics (average, standard deviation, quartiles), and the **most frequent values (`top_n`)**.
-    * **Impact on NL2SQL:**
-        * **Valid Filtering:** Prevents the agent from generating queries with filter values that don't exist in the data (e.g., filtering on a status 'PENDING' if the `top_n` values only show 'ACTIVE', 'SUSPENDED'). The `min_value`/`max_value` helps validate numerical or date ranges.
-        * **Ambiguity Resolution:** When a user query is vague (e.g., "high-value customers"), the profiles (e.g., `quartile_upper` for spending) provide context to help the agent ask targeted clarification questions or suggest relevant filter criteria based on actual data distribution.
-        * **Categorical Understanding:** The `top_n` values are essential for understanding common categories within `STRING` or `INT64` columns, allowing the agent to correctly interpret user requests involving these categories (e.g., mapping "active users" to the correct `SUBSCRIBER_STATUS` values identified in the profile).
-        * **Example Generation:** As mandated by the instructions, profiles ensure that any *example questions* suggested by the agent use realistic filter values derived from the actual data context (`top_n` or sample data).
-
-3.  **Sample Data - Concrete Examples:**
-    * **Source:** Fetched directly from tables using `fetch_sample_data_for_tables` tool, primarily used when data profiles are unavailable.
-    * **Content:** Provides a small number of actual rows from the tables.
-    * **Impact on NL2SQL:**
-        * **Format Understanding:** Helps the agent understand the concrete format of values, especially for `STRING`, `DATE`, or `TIMESTAMP` columns.
-        * **Value Confirmation:** Offers specific examples to confirm potential filter values or aid in clarifying user intent when profiles are missing.
-
-**Integration via Prompting:**
-
-The fetched DDLs, data profiles, and sample data are dynamically formatted and injected into specific sections of the agent's master prompt (defined in [`data_agent/instructions.yaml`](data_agent/instructions.yaml) and assembled by [`data_agent/instructions.py`](data_agent/instructions.py)). This structured metadata, combined with explicit instructions on how to use it (including workflow steps for clarification and few-shot examples), effectively engineers the prompt to guide the LLM. This comprehensive context significantly improves the agent's ability to understand the nuances of the user's request within the specific constraints and characteristics of the Telco BigQuery dataset, leading to far more accurate and reliable NL2SQL generation.
-
----
-## How it Works
-
-This project is designed to provide a user interface for interacting with a data agent. The backend (`backend/app.py`) dynamically determines the location of the React frontend build files based on the environment.
-
-* **Frontend:** Developed with React and Vite, the frontend provides a user interface for interacting with the data agent. It features components for chat interface, data preview, horizontal and vertical navigation, and solution architecture. The frontend communicates with the backend through API calls. Key components include `App.js` for the main application and various components in the `frontend/src/components` directory.
-* **Backend:** The backend is a Python application that serves as the data agent. It exposes API endpoints that the frontend interacts with. The backend's primary function is to process user requests, interact with data sources, and provide responses. The agent logic is implemented in `data_agent/agent.py`.
-* **Agentic Architecture:** The core intelligence resides in the agent implemented in `data_agent/agent.py`. This agent is designed to understand natural language queries from the user and determine the appropriate actions to take. The agent is equipped with a set of custom tools defined in `data_agent/custom_tools.py`.
-* **Tools and Function Calling:** The agent's capabilities are extended through the use of custom tools (implemented as Python functions in `data_agent/custom_tools.py`). These tools simulate interactions with various external systems or data sources. Examples of implemented tools include:
-    * (Add specific tool descriptions here based on `data_agent/custom_tools.py`)
-    This architecture demonstrates how agents can be augmented with external capabilities to create more powerful and useful applications.
-
+- **Google Cloud SDK**: Ensure `gcloud` is installed and you have authenticated by running `gcloud auth login`.
+- **Python 3.10+**: With `venv` for managing virtual environments.
+- **Permissions**: Your user account and the service accounts used for deployment and runtime require specific IAM roles. See the detailed setup sections for each deployment method.
 
 ---
 
-## Common Prerequisites 
+## How It Works
 
-* **Python 3.12.9**: The agent has been tested with Python 3.12.9
-* **Google Cloud SDK (`gcloud`)**: Required for authenticating with Google Cloud services. Install it from [here](https://cloud.google.com/sdk/docs/install).
-* **Google Cloud Account & Project**: You need a Google Cloud account and a project with the BigQuery, Dataplex API enabled.
-* **Google Generative AI API Key**: You need an API key to use Gemini. Get one from [Google AI Studio](https://aistudio.google.com/app/apikey).
-* **Authenticate with Google Cloud**:
-    This step configures Application Default Credentials (ADC), which the BigQuery Python client library uses to authenticate API requests.
+The agent uses a combination of static instructions and dynamic, real-time context to understand user queries and interact with BigQuery.
+
+1.  **Configuration (`agent_configs/`)**: Shell scripts define environment variables that point the agent to a specific BigQuery dataset, GCP project, Agentspace application, and other settings. For UI-based deployments, these are set using Cloud Build substitution variables.
+2.  **Dynamic Prompt Construction (`instructions.py`, `instructions.yaml`)**: The agent is given a detailed set of instructions on how to behave. At startup, it dynamically fetches live context about the target data and injects it into a master prompt template.
+3.  **Tool (`custom_tools.py`)**: The agent's primary tool is `execute_bigquery_query`, which allows it to run the SQL it generates against BigQuery.
+4.  **Deployment (`deployment/`, `scripts/`, `cloudbuild.yaml`)**: The project supports multiple deployment methods, with the recommended approach being a reusable "1-click" trigger in the Cloud Build UI.
+
+---
+
+## Key Files and Directories
+
+-   **`data_agent/`**: This is the core Python source code for the agent.
+    -   `agent.py`: Contains the main `DataAgent` class that initializes the agent, loads tools, and processes instructions.
+    -   `instructions.yaml`: The master prompt template. It defines the agent's persona, workflow, and rules for generating SQL.
+    -   `instructions.py`: A helper module responsible for loading the `instructions.yaml` template and dynamically injecting live context (table schemas, data profiles) into it before passing it to the agent.
+    -   `custom_tools.py`: Defines the custom tools available to the agent. The most important tool is `execute_bigquery_query`, which grants the agent the ability to run SQL against BigQuery.
+    -   `utils.py`: A collection of utility functions that fetch the dynamic context from Google Cloud services like BigQuery and Dataplex.
+
+-   **`agent_configs/`**: This directory holds the configuration files for different agent instances, primarily for local testing.
+    -   `_config.sh` (e.g., `cem_config.sh`): These shell scripts define environment variables that control the agent's behavior, such as the target GCP project, BigQuery dataset, and display name. You can create new files here to configure agents for different datasets.
+
+-   **`scripts/`**: This directory contains operational scripts for running, deploying, and managing the agent.
+    -   `deploy.sh`: A comprehensive script for manually deploying the agent to Vertex AI Agent Engine and registering it with Agentspace.
+    -   `run_local.sh`: Allows you to run the agent on your local machine for testing and debugging, using your local `gcloud` credentials.
+    -   `agentspace_auth.sh`: A critical one-time script to set up the OAuth 2.0 configuration in Agentspace, enabling the agent to act on behalf of a user.
+
+-   **`deployment/`**: Contains Python scripts used by the deployment process.
+    -   `deploy_agentengine.py`: The underlying Python script called by `deploy.sh` to handle the API calls for creating and updating the agent in Vertex AI.
+
+-   **`cloudbuild.yaml`**: The configuration file for Google Cloud Build. It defines the CI/CD pipeline for automated testing and deployment, providing a repeatable and secure way to deploy the agent. This file is central to the recommended UI-based deployment method.
+
+---
+
+## Scripts and Deployment Internals
+
+This section details the purpose and execution flow of the key scripts responsible for testing, deploying, and managing the agent.
+
+-   **`scripts/run_local.sh`**
+    -   **Purpose**: To test the agent on your local machine without needing to deploy it to the cloud.
+    -   **Execution Flow**: This script accepts a single argument: the path to a configuration file (e.g., `agent_configs/cem_config.sh`). It uses the `source` command to load the environment variables from that file and then executes `adk web` to start the ADK's local development server, which provides a web UI for chatting with your agent.
+
+-   **`scripts/deploy.sh`**
+    -   **Purpose**: To manually trigger a full deployment of the agent from your local machine. It acts as a user-friendly wrapper around the core Python deployment logic.
+    -   **Execution Flow**: It requires a config file path and an action (`create`, `register`, or `delete`). The script first loads the environment variables from the config file. It then builds the agent's Python code into a wheel package (`.whl`). Finally, it calls the `deployment/deploy_agentengine.py` script, passing the action and any other arguments to it.
+
+-   **`scripts/agentspace_auth.sh`**
+    -   **Purpose**: A critical, one-time setup script to register the agent's OAuth 2.0 credentials with Agentspace. This is what enables the "act on behalf of user" functionality.
+    -   **Execution Flow**: The script uses `curl` to send a `POST` request to the Google Discovery Engine API endpoint. It's idempotent; if the authorization configuration already exists (which results in a `409 ALREADY_EXISTS` error), it automatically retries with a `PATCH` request to update the existing configuration. This script is run automatically as part of the `cloudbuild.yaml` pipeline.
+
+-   **`scripts/cloud_build_deploy.sh`**
+    -   **Purpose**: A specialized version of `deploy.sh` designed to be run within the Google Cloud Build environment.
+    -   **Execution Flow**: This script is very similar to `deploy.sh` but is tailored for the CI/CD environment. It sets the necessary `PATH` variables for the Cloud Build environment, builds the Python wheel, and then executes `deployment/deploy_agentengine.py`. It assumes all its configuration is provided by the Cloud Build trigger's substitution variables.
+
+-   **`deployment/deploy_agentengine.py`**
+    -   **Purpose**: This is the core deployment logic. This Python script makes the actual API calls to Google Cloud to create, register, and delete the agent.
+    -   **Execution Flow**: It uses `argparse` to determine the action to perform (`create`, `register`, `delete`).
+        -   **`create`**: It initializes the Vertex AI SDK, creates a Cloud Storage bucket for staging if needed, and then calls `vertexai.agent_engines.create()` to deploy the agent application. It passes the environment variables from the config/trigger to the agent engine.
+        -   **`register`**: It takes the full resource name of an existing agent and uses the `requests` library to make a `POST` call to the Discovery Engine API, registering the agent with the specified Agentspace application.
+        -   **`delete`**: It uses the Vertex AI SDK to find and delete the specified agent engine.
+
+---
+
+## Dynamic Prompt Construction
+The agent's "brain" is the master prompt it receives at initialization. This prompt isn't static; it's built on-the-fly to provide the AI model with the freshest possible context about your data, which is key to its accuracy.
+
+Here’s how the final prompt is assembled:
+1.  **Static Template (`instructions.yaml`)**: Provides the skeleton of the prompt, including the core workflow and rules for generating SQL.
+2.  **Live Data Fetching (`utils.py`)**: The script calls utility functions to fetch live context from Google Cloud:
+    -   **Dataset, Table, and Column Descriptions**: Fetches rich, descriptive business context from BigQuery and Dataplex.
+    -   **Data Profiles**: Queries a table to get statistical profiles of columns (e.g., top values, null percentages).
+    -   **Few-Shot Examples**: Queries a table for curated question-and-SQL pairs to guide the model.
+3.  **Prompt Assembly**: The fetched information is formatted and injected into the template, creating a comprehensive prompt.
+
+---
+
+## Data Preparation: The Key to Accuracy
+The quality of the agent's responses is directly proportional to the quality of the metadata you provide.
+
+-   **Critical**: Add rich, descriptive context to your BigQuery **Dataset, Table, and Column Descriptions**. This is the most important step.
+-   **Recommended**: For higher accuracy, provide **Data Profiles** and **Few-Shot Examples** by creating and populating the corresponding BigQuery tables and pointing to them in your `_config.sh` file or Cloud Build variables.
+
+---
+
+## Enabling Authorization (OAuth 2.0)
+To allow the agent to act on behalf of the end-user (e.g., querying BigQuery tables the user has access to but the agent's service account does not), you must configure OAuth 2.0. This is a prerequisite for any deployment that requires user-level permissions.
+
+*The original guide for enabling auth in Agentspace can be found [here](https://drive.google.com/file/d/1BSbt_UUNdzy5YvEVuDez7RihMdJ6pbul/view?resourcekey=0-IYbPfqERhbtRzSu_gvHy6A).*
+
+### Step 1: Create OAuth 2.0 Credentials (One-Time Setup)
+1.  Navigate to the **[Credentials page](https://console.cloud.google.com/apis/credentials)** in the Google Cloud Console.
+2.  Click **+ CREATE CREDENTIALS** and select **OAuth client ID**.
+3.  For **Application type**, select **Web application**.
+4.  Under **Authorized redirect URIs**, you **MUST** add `https://vertexaisearch.cloud.google.com/oauth-redirect`. This is the endpoint Agentspace uses to complete the OAuth flow.
+    ![OAuth Client Configuration Screen](assets/oauth_client_config_screen.png)
+5.  After creation, take note of the **Client ID** and **Client Secret**.
+6.  Configure the **OAuth consent screen** and add the necessary scopes your agent needs to function.
+    ![Scope Selection Screen](assets/scope_selection_screen.png)
+
+### Step 2: Register Authorization with Agentspace via Script
+Once you have your OAuth Client ID and Secret, you must register them with Agentspace. This project provides a powerful, idempotent script at `scripts/agentspace_auth.sh` to automate this one-time setup. The `cloudbuild.yaml` pipeline runs this for you automatically.
+
+#### **What the Script Does**
+The script communicates with the Discovery Engine API to create an "Authorization Resource". This resource securely stores your OAuth configuration and links it to a unique Authorization ID (`AUTH_ID`). This ID is later used by the agent deployment process to enable user-level permissions.
+
+-   **Idempotent Logic**: The script is safe to run multiple times. It first tries to create the resource. If it receives a `409 ALREADY_EXISTS` error, it automatically switches to updating the existing resource with a `PATCH` request. This makes it ideal for CI/CD pipelines.
+-   **Dynamic URI Construction**: It programmatically builds the full `OAUTH_AUTH_URI`, including all necessary parameters for a successful flow.
+-   **Regional Endpoint Awareness**: It correctly targets the regional or global API endpoint based on the `AUTH_LOCATION` variable.
+
+#### **How to Use the Script Manually**
+This is typically run automatically by Cloud Build. However, to run it manually:
+1.  **Open the Script**: Navigate to and open `scripts/agentspace_auth.sh`.
+2.  **Edit the Configuration**: Fill in all the variables in the `--- CONFIGURATION ---` block.
+3.  **Run the Script**: Execute from your terminal. A successful run will print a `200 OK` status.
     ```bash
-    gcloud auth application-default login
+    bash scripts/agentspace_auth.sh
     ```
-    Follow the prompts to log in with your Google account.
 
-* **Set Environment Variables**:
-    Configure the necessary environment variables for the agent.
-    * **`GOOGLE_API_KEY`**: Your API key obtained from Google AI Studio.
-    * **`GOOGLE_GENAI_USE_VERTEXAI`**: Set to `0` to use the standard Gemini API (via AI Studio) or `1` to use Vertex AI. The setup commands indicate you are using the standard API.
+### Step 3: Configure the Agent to Use Auth
+Finally, ensure the agent's configuration points to the authorization you just registered. This is handled automatically by the Cloud Build substitution variables or the `_config.sh` files.
 
+---
+
+## Running the Agent Locally (for Testing)
+This method is for quick testing and debugging on your local machine. It uses the ADK web server to provide an interface for interacting with your agent. It does not deploy the agent to the cloud.
+
+1.  **Configure a Test Agent**:
+    * Open a configuration file like `agent_configs/cem_config.sh`.
+    * Fill in the environment variables with your GCP project details and the target BigQuery dataset you want to test against.
+
+2.  **Create a Environment**:
+    * Create and activate a virtual environment.
     ```bash
-    export GOOGLE_API_KEY='YOUR_API_KEY_HERE'
+    python3 -m venv venv
+    source venv/bin/activate
+    ```
+    * Install dependencies.
+    ```bash
+    pip install -r requirements.txt
+    ```
+    * Create a .env file with the following variables.
+    ```bash
+    export GOOGLE_API_KEY=
     export GOOGLE_GENAI_USE_VERTEXAI=0
     ```
-    **Important**: Replace `'YOUR_API_KEY_HERE'` with your actual API key. Do not commit your API key directly into your code or version control. Consider using a `.env` file and a library like `python-dotenv` for better key management.
-
-* **Set Constants**:
-    In `data_agent/constants.py`, set appropriate values for constants:
-    * **`PROJECT_ID`**: The Google Cloud Project ID that contains the BigQuery datasets and tables to be analyzed. (e.g., "my-gcp-project-123")
-    * **`LOCATION`**: The geographical location of the BigQuery datasets and tables to be analyzed (e.g., "US", "asia-northeast3")
-    * **`MODEL`**: Identifier for the specific generative model to be used by the agent. (e.g., "gemini-2.5-pro-preview-03-25")
-    * **`TABLE_NAMES`**: Optional list of specific table names within DATASET_NAME. If empty, operations might apply to all tables in the dataset. (e.g., ["orders", "customers"] or [])
-    * **`DATA_PROFILES_TABLE_FULL_ID`**: Optional. Full BigQuery table ID where data profiling results are stored. Set to None or an empty string if not used. (e.g., "my_project.profiling_dataset.all_profiles", None, "")
-
-    ```python
-    MODEL="gemini-2.5-pro-preview-03-25"
-    PROJECT_ID=""
-    LOCATION=""
-    DATASET_NAME="cymbal_telco_dataset"
-    TABLE_NAME=""
-    DATA_PROFILES_TABLE_FULL_ID="cymbal-telco-da.telco_dataset_data_profile.data_profile"
-    ```
-* **Metadata Enrichment**:
-    To enhance the agent's understanding and grounding capabilities, it is highly recommended to enrich your BigQuery metadata:
-
-    * **Add Descriptions**: Provide clear descriptions for your BigQuery tables and columns.
-
-    * **Run Data Profile Scans**: Execute [data profile scans](https://cloud.google.com/dataplex/docs/data-profiling-overview) on the tables you intend to analyze. Ensure the results are exported and stored in a BigQuery table by enabling the "Export to BigQuery" option.
-
-    * **Utilize Dataplex Aspects**: Leverage [Dataplex Aspects](https://cloud.google.com/dataplex/docs/enrich-entries-metadata) to add technical and business metadata to your tables. The agent is designed to ground itself on all Aspect information associated with the tables.
-
----
-
-## Minimal Local Setup
-
-For a quick start and testing the core agent functionality with a minimalistic UI, follow these steps:
-
-1.  **Install Python Dependencies:**
-    * Ensure you have Python installed 
-    * Create and activate a virtual environment (optional but recommended):
-        ```bash
-        python3 -m venv venv
-        source venv/bin/activate  # On Linux/macOS
-        # venv\\Scripts\\activate  # On Windows
-        ```
-    * Install the required Python packages, including the `google-adk`:
-        ```bash
-        pip install -r requirements.txt
-        ```
-2.  **Run the ADK Web UI:**
-    * With the virtual environment activated (if used), run the following command from the project root directory:
-        ```bash
-        adk web
-        ```
-    * This will start a minimalistic web interface provided by the `google-adk` for interacting with the agent. Open the provided URL in your web browser.
-
----
-
-## Full-stack Local Setup
-
-To run the complete application with the React frontend and Python backend, follow these steps:
-
-### Prerequisites
-
-Before you begin, ensure you have the following installed:
-
-* **Python:** The agent has been tested with Python 3.12.9
-* **Node.js & npm:** The agent has been tested with Node.js v23.11.0
-* **Git:** For cloning the repository.
-* **Google Cloud SDK:** Ensure `gcloud` is installed and authenticated (`gcloud auth login`).
-* **Permissions:** Your authenticated user or service account needs permissions to use Cloud Build, Artifact Registry, and Cloud Run within your GCP project.
-* **APIs Enabled:** Ensure the Cloud Build API, Artifact Registry API, and Cloud Run Admin API are enabled in your GCP project.
-* **Artifact Registry Repository:** Ensure the Artifact Registry repository specified in `scripts/deploy.sh` (default: `telco-da-repo` in `us-central1`) exists in your project.
-
-### Project Setup
-
-1.  **Clone the Repository:**
+    
+3.  **Run the Local Server**:
+    * The `run_local.sh` script sources the variables from your chosen config file and starts the ADK web server.
     ```bash
-    git clone <your-repository-url>
-    cd data-agent
+    bash scripts/run_local.sh agent_configs/cem_config.sh
     ```
-2.  **Backend Setup (Python):**
-    * **Create and Activate Virtual Environment:**
-        ```bash
-        python3 -m venv venv
-        source venv/bin/activate  # On Linux/macOS
-        # venv\\Scripts\\activate  # On Windows
-        ```
-    * **Install Python Dependencies:**
-        ```bash
-        pip install -r requirements.txt
-        ```
-3.  **Frontend Setup (React):**
-    * **Navigate to Frontend Directory:**
-        ```bash
-        cd frontend
-        ```
-    * **Install Node.js Dependencies:**
-        ```bash
-        npm install
-        ```
-    * **Navigate Back to Root:**
-        ```bash
-        cd ..
-        ```
+    * This will launch a web interface where you can chat with your agent and see its responses in real-time.
 
-### Running the Application
+---
 
-The frontend and backend are integrated into a single server, simplifying the deployment and development process.
+## Deployment Methods
 
-To run the entire application (both frontend and backend), you only need to execute a single command from the project root directory:
+### Method 1: 1-Click Deployment via Cloud Build UI (Recommended)
+This method provides a powerful, reusable "1-click" deployment process directly from the Google Cloud Console. After an initial one-time setup of a Cloud Build trigger, you can deploy new, distinct instances of the Data Agent for different datasets simply by changing a few variables in the UI and clicking "Run".
 
-* run the following command from the project root directory:
+This is the recommended approach for managing multiple data agents from a single codebase.
+
+![](assets/cloud_build_ui.png)
+
+#### **One-Time Setup**
+
+1.  **Grant IAM Permissions**: Ensure the Cloud Build Service Account and the Agent Runtime Service Account have the necessary permissions as detailed in the **IAM Setup for Cloud Build** section below.
+
+2.  **Store OAuth Secret**: Store your `OAUTH_CLIENT_SECRET` in Google Secret Manager with the name `OAUTH_CLIENT_SECRET`. The Cloud Build pipeline is configured to access this secret securely.
+
+3.  **Connect Your Git Repository to Cloud Build**:
+    * Navigate to the **[Cloud Build Triggers](https://console.cloud.google.com/cloud-build/triggers)** page in your GCP project.
+    * Connect your Git provider (e.g., GitLab, GitHub, Bitbucket) as a source repository. For detailed instructions, see the official documentation (e.g., for [connecting a GitLab repository](https://cloud.google.com/build/docs/automating-builds/gitlab/build-repos-from-gitlab)).
+
+4.  **Create the Cloud Build Trigger**:
+    * Click **CREATE TRIGGER**.
+    * Give it a name (e.g., `deploy-data-agent`).
+    * Select the Git repository you just connected.
+    * For **Configuration**, choose `Cloud Build configuration file (yaml or json)`.
+    * Set the **Location** to your `cloudbuild.yaml` file within the repository.
+    * Under **Advanced > Substitution variables**, you will see the variables defined in `cloudbuild.yaml` (e.g., `_DATASET_NAME`). You can set defaults, but the main goal is to override them at runtime.
+    * Click **CREATE**.
+
+#### **Deploying or Re-deploying an Agent**
+
+With the trigger created, deploying a new agent is simple:
+
+1.  Navigate to the **[Cloud Build Triggers](https://console.cloud.google.com/cloud-build/triggers)** page.
+2.  Find your `deploy-data-agent` trigger and click **RUN**.
+3.  A dialog box will appear, allowing you to override the default substitution variables.
+4.  **Fill in the new agent's details**:
+    * `_DATASET_NAME`: The name of the new BigQuery dataset to target.
+    * `_DISPLAY_NAME`: The user-facing name for this new agent.
+    * `_AGENT_DESCRIPTION`: A description for this new agent.
+    * `_AGENTSPACE_ID`: The Agentspace application to register this agent with.
+5.  Click **RUN TRIGGER**.
+
+Cloud Build will now execute the pipeline defined in `cloudbuild.yaml`, using your specified variables to configure and deploy a new, distinct agent instance.
+
+**Example**: To deploy a second agent for a `finance_data` dataset, you would simply run the same trigger again with `_DATASET_NAME` set to `finance_data`, `_DISPLAY_NAME` to `Finance Data Agent`, and so on. This allows you to maintain one central agent codebase while easily managing multiple specialized agent deployments.
+
+---
+
+### Method 2: Fully Automated CI/CD with Git Triggers
+The CI/CD pipeline in `cloudbuild.yaml` can be configured to run automatically on every commit to a specific branch. This is ideal for a full CI/CD workflow where every change is tested and deployed.
+
+-   **IAM for Cloud Build**: The Cloud Build service account needs extensive permissions, including the `Secret Manager Secret Accessor` role to access your OAuth secret.
     ```bash
-    cd frontend && npm run build && cd .. && bash entrypoint.sh
+    # Replace YOUR_PROJECT_ID and PROJECT_NUMBER
+    gcloud projects add-iam-policy-binding YOUR_PROJECT_ID --member="serviceAccount:service-PROJECT_NUMBER@gcp-sa-cloudbuild.iam.gserviceaccount.com" --role="roles/aiplatform.admin"
+    gcloud projects add-iam-policy-binding YOUR_PROJECT_ID --member="serviceAccount:service-PROJECT_NUMBER@gcp-sa-cloudbuild.iam.gserviceaccount.com" --role="roles/storage.admin"
+    gcloud projects add-iam-policy-binding YOUR_PROJECT_ID --member="serviceAccount:service-PROJECT_NUMBER@gcp-sa-cloudbuild.iam.gserviceaccount.com" --role="roles/discoveryengine.admin"
+    gcloud projects add-iam-policy-binding YOUR_PROJECT_ID --member="serviceAccount:service-PROJECT_NUMBER@gcp-sa-cloudbuild.iam.gserviceaccount.com" --role="roles/iam.serviceAccountUser"
+    gcloud projects add-iam-policy-binding YOUR_PROJECT_ID --member="serviceAccount:service-PROJECT_NUMBER@gcp-sa-cloudbuild.iam.gserviceaccount.com" --role="roles/secretmanager.secretAccessor"
     ```
-
-* The server should now be running, typically on `http://localhost:8080`.
-* Open the frontend URL in your web browser to use the application.
-
----
-
-### Customizing Suggested Questions
-
-The suggested questions that appear on the chat interface are loaded dynamically. To change them, you can edit the `backend/suggested_questions.json` file. The application will load the updated questions when it's run.
-
----
-
-## Deployment on Google Cloud Run
-
-The project is configured for deployment to Google Cloud Run using Docker and Cloud Build.
-
-### How Deployment Works
-
-The deployment process is orchestrated by the `scripts/deploy.sh` script. This script performs the following key steps:
-
-1.  **Configuration:** Reads project-specific variables, including the Google Cloud Project ID, from `scripts/init.sh`.
-2.  **Build Trigger:** Submits a build request to Google Cloud Build using the `cloudbuild.yaml` configuration file.
-3.  **Docker Image Build:** Cloud Build uses the `Dockerfile` to build a container image. The `Dockerfile` defines the environment and dependencies for the application, including building the React frontend and setting up the Python backend.
-4.  **Image Push:** Upon successful build, Cloud Build pushes the resulting Docker image to Google Artifact Registry.
-5.  **Cloud Run Deployment:** The `scripts/deploy.sh` script then deploys the newly built image from Artifact Registry to the specified Google Cloud Run service.
-
-### Prerequisites
-
-Before deploying, ensure you have the following:
-
-1.  **Google Cloud SDK:** Ensure `gcloud` is installed and authenticated (`gcloud auth login`).
-2.  **Required APIs Enabled:** Ensure the following APIs are enabled in your GCP project:
-    * Cloud Build API
-    * Artifact Registry API
-    * Cloud Run Admin API
-3.  **Required IAM Permissions:** Your authenticated user or service account needs permissions to:
-    * Submit builds to Cloud Build.
-    * Push and pull images from Artifact Registry.
-    * Deploy services to Cloud Run.
-    * A common approach is to grant roles like `Cloud Build Editor`, `Artifact Registry Administrator`, and `Cloud Run Developer` or more granular permissions as per your organization's security policies.
-4.  **Artifact Registry Repository:** Ensure the Artifact Registry repository specified in `scripts/deploy.sh` (default: `telco-da-repo` in `us-central1`) exists in your project. Create it if it doesn't:
+-   **IAM for Agent Runtime**: The agent's runtime service account (`service-PROJECT_NUMBER@gcp-sa-aiplatform-cc.iam.gserviceaccount.com`) needs permissions to query your data.
     ```bash
-    gcloud artifacts repositories create telco-da-repo \\
-        --repository-format=docker \\
-        --location=us-central1 \\
-        --description="Docker repository for Data Agent"
+    # Permissions to query BigQuery and read Dataplex metadata
+    gcloud projects add-iam-policy-binding YOUR_PROJECT_ID --member="serviceAccount:service-PROJECT_NUMBER@gcp-sa-aiplatform-cc.iam.gserviceaccount.com" --role="roles/bigquery.dataViewer"
+    gcloud projects add-iam-policy-binding YOUR_PROJECT_ID --member="serviceAccount:service-PROJECT_NUMBER@gcp-sa-aiplatform-cc.iam.gserviceaccount.com" --role="roles/bigquery.jobUser"
+    gcloud projects add-iam-policy-binding YOUR_PROJECT_ID --member="serviceAccount:service-PROJECT_NUMBER@gcp-sa-aiplatform-cc.iam.gserviceaccount.com" --role="roles/dataplex.metadataReader"
     ```
-5. **GOGLE_API_KEY in Secret Manager:** Ensure that you have stored the GOOGLE_API_KEY as a secret in Secret Manager.
+-   **To Deploy**: Simply configure your Cloud Build trigger to run on a push to a specific branch (e.g., `main`).
 
-### Using the Deployment Script (`scripts/deploy.sh`)
+### Method 3: Manual Deployment from Local Machine
+You can deploy directly from your local machine using the `deploy.sh` script.
 
-This script automates the process of building the Docker image using Cloud Build and deploying it to the appropriate Cloud Run service.
+#### **One-Time IAM Setup for Manual Deployment**
+Your user account needs the following roles:
+```bash
+# Replace YOUR_PROJECT_ID and your-email@example.com
+gcloud projects add-iam-policy-binding YOUR_PROJECT_ID --member="user:your-email@example.com" --role="roles/discoveryengine.admin"
+gcloud projects add-iam-policy-binding YOUR_PROJECT_ID --member="user:your-email@example.com" --role="roles/iam.serviceAccountUser"
+gcloud projects add-iam-policy-binding YOUR_PROJECT_ID --member="user:your-email@example.com" --role="roles/aiplatform.admin"
+```
 
-**Steps:**
-
-1.  **Configure Project ID:**
-    * Edit the `scripts/init.sh` file.
-    * Set the `PROJECT_ID` variable to your actual Google Cloud Project ID.
-        ```bash
-        # scripts/init.sh
-        # Your project name. It acts as a unique identifier.
-        export PROJECT_NAME=cymbal-telco-da # Optional, can be changed
-        # Your GCP Project ID
-        export PROJECT_ID=your-gcp-project-id-here # <-- UPDATE THIS LINE
-        ```
-
-2.  **Run the Deployment Script:**
-    * Navigate to the project root directory (`data-agent`).
-    * Make the script executable (if needed): `chmod +x scripts/deploy.sh`
-    * Execute the script, providing either `app` (for the Flask backend) as an argument:
-        ```bash
-        # To deploy the Flask backend service:
-        ./scripts/deploy.sh app
-        ```
-    * The script will:
-        * Source the `PROJECT_ID` from `init.sh`.
-        * Submit a build to Google Cloud Build using `cloudbuild.yaml`.
-        * Deploy the built image from Artifact Registry to the corresponding Cloud Run service (`telco-da-app`).
-        * Output the URL of the deployed service upon success.
-
-You will need appropriate GCP permissions and configuration (Project ID, Artifact Registry).
-
-### Cloud Run Ingress and Access
-- By default, the `deploy.sh` script configures the Cloud Run service with `--no-allow-unauthenticated`, meaning only authenticated users or services can invoke it.
-- For secure, enterprise-wide access, it is recommended to place the Cloud Run service behind a **Google Cloud Load Balancer**. This allows you to use a custom domain, a managed SSL certificate, and advanced security features like Identity-Aware Proxy (IAP) or Cloud Armor.
-- For internal-only tools (e.g., within Google's Argolis network), you can manually change the ingress settings to "Allow unauthenticated" if needed, but this typically requires modifying the `constraints/iam.allowedPolicyMemberDomains` organization policy. For a more secure setup using a load balancer with IAP, refer to the internal guide: [Argolis - Cloud Run and IAP](https://docs.google.com/document/d/1yTR0hu3XOM6dullXCh7oMbTaFa1K3FHgjKkVmbVLwCo/edit?tab=t.0#heading=h.yrim96394w25).
+#### **Manual Deployment Steps**
+1.  **Set up Virtual Environment and Install Dependencies**.
+2.  **Configure your Agent** in the `agent_configs/` directory.
+3.  **Handle the OAuth Secret (IMPORTANT!)**: **Do not hardcode secrets.** Export it into your terminal session before you deploy:
+    ```bash
+    export OAUTH_CLIENT_SECRET="GOCSPX-..."
+    ```
+4.  **Run the Deployment Script**: The `deploy.sh` script handles all actions.
+    -   Create & Register: `bash scripts/deploy.sh agent_configs/cem_config.sh create register`
+    -   Create Only: `bash scripts/deploy.sh agent_configs/cem_config.sh create`
+    -   Register an Existing Agent: `bash scripts/deploy.sh agent_configs/cem_config.sh register "projects/..."`
+    -   Delete: `bash scripts/deploy.sh agent_configs/cem_config.sh delete "projects/..."`
 
 ---
 
-## Deployment on Vertex AI Agent Engine (data_agent only)
+## Observability and Tracing
+To debug your agent and monitor its performance, you can enable Cloud Trace. This will export execution traces from the Agent Engine to Cloud Trace, allowing you to visualize the tool calls, LLM interactions, and latency for each request.
 
-To deploy the agent to Google Agent Engine, first follow
-[these steps](https://cloud.google.com/vertex-ai/generative-ai/docs/agent-engine/set-up)
-to set up your Google Cloud project for Agent Engine.
+The full instructions for enabling and viewing traces can be found in the official Google Cloud documentation:
+[Manage tracing for your agent](https://cloud.google.com/vertex-ai/generative-ai/docs/agent-engine/manage/tracing?_gl=1*1wnew2g*_ga*MjQ4OTIxMDc5LjE3NTI0ODYyMDU.*_ga_WH2QY8WWF5*czE3NTMwNjI5NTckbzYkZzEkdDE3NTMwNjMxOTQkajIzJGwwJGgw)
 
-You also need to give BigQuery User, BigQuery Data Viewer, Dataplex Catalog Viewer and Vertex AI User
-permissions to the Reasoning Engine Service Agent. Run the following commands to
-grant the required permissions:
+As part of the setup, ensure that tracing is enabled when the agent application is initialized within `deployment/deploy_agentengine.py`. This is done by setting the `enable_tracing` parameter to `True`:
 
-```bash
-export GOOGLE_CLOUD_PROJECT=<Agent Engine Project ID>
-export GOOGLE_CLOUD_LOCATION=<Agent Engine Location>
-export GOOGLE_CLOUD_STORAGE_BUCKET=<Agent Engine Staging Bucket>
-export RE_SA="service-${GOOGLE_CLOUD_PROJECT_NUMBER}@gcp-sa-aiplatform-re.iam.gserviceaccount.com"
-gcloud projects add-iam-policy-binding ${GOOGLE_CLOUD_PROJECT} \\
-    --member="serviceAccount:${RE_SA}" \\
-    --condition=None \\
-    --role="roles/bigquery.user"
-gcloud projects add-iam-policy-binding ${GOOGLE_CLOUD_PROJECT} \\
-    --member="serviceAccount:${RE_SA}" \\
-    --condition=None \\
-    --role="roles/bigquery.dataViewer"
-gcloud projects add-iam-policy-binding ${GOOGLE_CLOUD_PROJECT} \\
-    --member="serviceAccount:${RE_SA}" \\
-    --condition=None \\
-    --role="roles/aiplatform.user"
-gcloud projects add-iam-policy-binding ${GOOGLE_CLOUD_PROJECT} \\
-    --member="serviceAccount:${RE_SA}" \\
-    --condition=None \\
-    --role="roles/dataplex.catalogViewer"
-```
-
-Next, you need to create a `.whl` file for your agent. From the root directory, run this command:
-
-```bash
-python3 -m build --wheel --outdir deployment
-```
-
-This will create a file named `telco_data_agent-0.1.0-py3-none-any.whl` in the
-`deployment` directory.
-
-Then run the below command. This will create a staging bucket in your GCP project and deploy the agent to Vertex AI Agent Engine:
-
-```bash
-export PYTHONPATH=$PYTHONPATH:$(pwd)
-cd deployment && python3 deploy.py --create
-```
-
-When this command returns, if it succeeds it will print an AgentEngine resource
-name that looks something like this:
-```
-projects/************/locations/us-central1/reasoningEngines/7737333693403889664
-```
-The last sequence of digits is the AgentEngine resource ID.
-
-Once you have successfully deployed your agent, you can interact with it
-using the `test_deployment.py` script in the `deployment` directory. Store the
-agent's resource ID in an environment variable and run the following command:
-
-```bash
-export RESOURCE_ID=<Agent Engine Resource ID>
-export USER_ID=<any string>
-python3 test_deployment.py --resource_id=$RESOURCE_ID --user_id=$USER_ID
-```
-
-The session will look something like this:
-```
-Found agent with resource ID: projects/...
-Created session for user ID: sona
-Type 'quit' to exit.
-Input: hi
-Response: Hello! How can I help you today? I can answer questions about subscriber data by querying BigQuery.
-```
-
-Note that this is *not* a full-featured, production-ready CLI; it is just intended to
-show how to use the Agent Engine API to interact with a deployed agent.
-
-To delete the agent, run the following command in the `deployment` directory (using the resource ID returned previously):
-```bash
-python3 deploy.py --delete --resource_id=RESOURCE_ID
+```python
+# In deployment/deploy_agentengine.py
+adk_app = AdkApp(agent=root_agent, enable_tracing=True)
 ```
 
 ---
 
-## Agent Engine vs. Cloud Run: The ADK Deployment Decision 'Tree'
+## Configuration
+The agent's behavior is controlled by the `_config.sh` files (for local runs) or Cloud Build substitution variables (for cloud deployments).
 
-**Decision 1:** Is your agent intended to be part of a managed, enterprise-wide ecosystem requiring features like a central agent directory (Agentspace) or standardized agent-to-agent (A2A) communication?
-* **If YES:** The strategic value of Agent Engine's ecosystem integrations is paramount.
-    * **Recommendation:** Strongly consider **Vertex AI Agent Engine**. Its native integration with Agentspace and the A2A protocol is a core differentiator that cannot be easily replicated on Cloud Run.
-* **If NO:** The agent is more of a standalone service. Proceed to Decision 2.
-
-**Decision 2:** Does your production environment have strict IAM and security policies that prohibit SDK-based deployments and mandate a traditional CI/CD pipeline operating on container images?
-* **If YES:** Your deployment method is dictated by compliance.
-    * **Recommendation:** Your only viable path is **Google Cloud Run** using the manual Dockerfile and gcloud workflow. This is a hard constraint. Begin planning for the development of your own session management and observability solutions.
-* **If NO:** You have the flexibility to choose either platform. Proceed to Decision 3.
-
-**Decision 3:** Is the primary project goal to minimize time-to-market and reduce the operational burden of building and managing agent-specific MLOps features like conversational memory, evaluation pipelines, and tracing?
-* **If YES:** You are prioritizing development velocity and a managed experience.
-    * **Recommendation:** Choose **Vertex AI Agent Engine**. Its suite of built-in, managed services is designed precisely to accelerate development by solving these common problems for you.
-* **If NO:** You are willing to trade some convenience for other benefits like cost or control. Proceed to Decision 4.
-
-**Decision 4:** Do you require fine-grained control over the container environment (e.g., custom system binaries, specific OS packages), or is maximum portability to avoid vendor lock-in a key architectural principle?
-* **If YES:** Flexibility and control are your top priorities.
-    * **Recommendation:** Choose **Google Cloud Run**. Its container-native approach provides the ultimate control and ensures your application remains portable across different environments.
-* **If NO:** Your requirements are flexible and do not necessitate deep customization or portability.
-    * **Recommendation:** Both platforms are technically viable. The choice can be made on secondary factors. **Vertex AI Agent Engine** remains the simpler, more integrated path. **Google Cloud Run** (using the simple `adk deploy` command) is an excellent default for simple, standalone agents where the cost benefits of scale-to-zero are attractive.
-
----
-
-## Register the telco data agent to Agent Space
-
-1. **Enable the DiscoveryEngine API for the GCP project.**
-
-2. **Enable the Vertex AI user and Vertex AI viewer role in your discoveryengine service account.**
-    * This is required for Agentspace to call your ADK agent. Go to
-IAM in cloud console, search for discoveryengine and add permissions to that
-Service Account. To see the discoveryengine service account you need to check
-the "Include Google-provided role grants" on the IAM console screen.
-
-3. **Navigate to the AgentSpace Console**
-    * Go to the AgentSpace Console in the Google Cloud Platform.
-
-4. **Select Your AgentSpace App**
-    * From the list of available applications, click on the name of the AgentSpace App to which you want to add an agent.
-    * If you haven't created one yet, create a new AgentSpace App first.
-
-5. **Add a New Agent**
-    * Once inside your app's dashboard, select Configurations from the left navigation panel.
-    * Click on the **ASSISTANT** tab.
-    * Find the **Agents** section and click the **ADD AN ITEM** button.
-    * Configure the agent settings as shown in the image below, then save your changes.
-    * **Important:** Do not use spaces in the Agent Display Name. Use an underscore (_) instead.
-
-![](frontend/src/assets/agentspace.png)
-
----
+-   **PROJECT_ID / PROJECT_NUMBER**: Your GCP Project identifiers.
+-   **BQ_LOCATION / AE_LOCATION**: The regions for BigQuery and the Agent Engine.
+-   **AUTH_LOCATION / AUTH_ID**: The location and ID for the OAuth configuration.
+-   **OAUTH_CLIENT_ID / OAUTH_CLIENT_SECRET**: Your OAuth credentials.
+-   **AGENTSPACE_ID**: The ID of the Agentspace application for registration.
+-   **DATASET_NAME**: The BigQuery dataset to use.
+-   **DATA_PROFILES_TABLE_FULL_ID**: Full ID of the table containing column statistics.
+-   **FEW_SHOT_EXAMPLES_TABLE_FULL_ID**: Full ID of the table containing few-shot examples.
+-   **DISPLAY_NAME**: The agent's user-facing name.
+-   **AGENT_DESCRIPTION**: A brief description of the agent's purpose.

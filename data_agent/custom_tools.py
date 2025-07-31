@@ -12,71 +12,86 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-import collections
-from google.cloud import bigquery, dataplex_v1
-from google.cloud.bigquery.table import TableReference 
-from .constants import PROJECT_ID, DATASET_NAME, TABLE_NAMES, DATA_PROFILES_TABLE_FULL_ID, LOCATION
-import time
+import json
 import logging
-from proto.marshal.collections.repeated import RepeatedComposite
-from proto.marshal.collections.maps import MapComposite
-from .utils import fetch_bigquery_data_profiles, fetch_sample_data_for_tables, convert_proto_to_dict, fetch_table_entry_metadata
+import time
 
+from google.adk.tools.tool_context import ToolContext
+from google.cloud import bigquery
+from google.oauth2.credentials import Credentials
+
+from .constants import AUTH_ID, DISPLAY_NAME, PROJECT_ID
 
 # --- Logging Configuration ---
 logging.basicConfig(
     level=logging.INFO,
-    format='%(asctime)s - %(levelname)s - %(name)s - %(message)s',
-    datefmt='%Y-%m-%d %H:%M:%S'
+    format="%(asctime)s - %(levelname)s - %(name)s - %(message)s",
+    datefmt="%Y-%m-%d %H:%M:%S",
 )
 logger = logging.getLogger(__name__)
 
 
-def execute_bigquery_query(sql_query: str) -> list[dict]:
+def execute_bigquery_query(sql_query: str, tool_context: ToolContext) -> str:
     """
-    Executes a given SQL query on Google BigQuery and returns the results as a list of dictionaries.
-    Uses the globally (or module-level) defined PROJECT_ID constant.
-    Includes detailed logging using the 'logging' module.
+    Executes a given SQL query on Google BigQuery and returns the results.
+
+    It checks the ToolContext for an OAuth access token. If present, it uses the
+    user's credentials to run the query. Otherwise, it falls back to using the
+    agent's default service account credentials.
 
     Args:
         sql_query: The SQL query string to execute.
+        tool_context: The context object provided by the ADK framework.
 
     Returns:
-        A list of dictionaries representing the query results.
-        Returns an empty list if the query returns no results or if an error occurs.
+        A JSON string representing the list of result rows. In case of an
+        error, returns a string with the error message.
     """
-    logger.info("--- Starting BigQuery query execution ---")
+    logger.info(f"[{DISPLAY_NAME}] --- Starting BigQuery query execution ---")
     start_time = time.time()
+    credentials = None
+    auth_token_key = f"temp:{AUTH_ID}"
+
+    # Check for OAuth token in the tool context
+    if AUTH_ID and auth_token_key in tool_context.state:
+        access_token = tool_context.state[auth_token_key]
+        credentials = Credentials(token=access_token)
+        logger.info(
+            f"[{DISPLAY_NAME}] Found OAuth token for '{AUTH_ID}'. Executing query with user credentials."
+        )
+    else:
+        logger.info(
+            f"[{DISPLAY_NAME}] No user-provided OAuth token found. Executing query with service account credentials."
+        )
 
     try:
-        client = bigquery.Client(project=PROJECT_ID)
-        logger.info("BigQuery client created successfully.")
+        # Instantiate BQ client with user credentials if available, otherwise default
+        client = bigquery.Client(project=PROJECT_ID, credentials=credentials)
+        logger.info(f"[{DISPLAY_NAME}] BigQuery client created successfully.")
 
-        # Execute the query
-        logger.info(f"Submitting query to BigQuery...") # Replaced print, added truncation
+        logger.info(f"[{DISPLAY_NAME}] Submitting query to BigQuery...")
         query_job = client.query(sql_query)
 
-        # Waits for the query to finish and get results
         results = query_job.result()
-
-        # Convert the results to a list of dictionaries
-        logger.info("Processing results...")
         data = [dict(row.items()) for row in results]
         num_rows = len(data)
 
         end_time = time.time()
         duration = end_time - start_time
-        logger.info(f"--- BigQuery query execution successful (Duration: {duration:.2f} seconds) ---")
+        logger.info(
+            f"[{DISPLAY_NAME}] --- BigQuery query execution successful ({num_rows} rows, Duration: {duration:.2f} seconds) ---"
+        )
 
-        return data
+        # On success, return the data as a JSON string
+        return json.dumps(data, indent=2)
 
     except Exception as e:
         end_time = time.time()
         duration = end_time - start_time
-        # Log the error with traceback information using exc_info=True
         logger.error(
-            f"--- BigQuery query execution failed after {duration:.2f} seconds ---",
-            exc_info=True # This automatically adds exception info (like traceback)
+            f"[{DISPLAY_NAME}] --- BigQuery query execution failed after {duration:.2f} seconds ---",
+            exc_info=True,  # This automatically adds exception info (like traceback)
         )
+        # On failure, return the error message as a string
+        return f"An error occurred while executing the BigQuery query: {e}"
 
-        return []

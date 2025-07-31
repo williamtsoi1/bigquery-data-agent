@@ -12,11 +12,25 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-MODEL="gemini-2.5-pro" # Identifier for the specific generative model to be used by the agent. (e.g., "gemini-2.5-pro-preview-03-25")
-# MODEL="gemini-2.5-flash-preview-04-17"
-PROJECT_ID="cymbal-telco-da" # The Google Cloud Project ID that contains the BigQuery datasets and tables to be analyzed. (e.g., "my-gcp-project-123")
-LOCATION="us" # The geographical location of the BigQuery datasets and tables to be analyzed (e.g., "US", "asia-northeast3")
-DATASET_NAME="cymbal_telco_dataset" # The target BigQuery dataset name to be analyzed or for which data profiles are fetched. (e.g., "sales_data")
-TABLE_NAMES=[] # Optional list of specific table names within DATASET_NAME. If empty, operations might apply to all tables in the dataset. (e.g., ["orders", "customers"] or [])
-DATA_PROFILES_TABLE_FULL_ID="cymbal-telco-da.telco_dataset_data_profile.data_profile" # Optional: Full BigQuery table ID where data profiling results are stored. Set to None or an empty string if not used. (e.g., "my_project.profiling_dataset.all_profiles", None, "")
+import os
 
+# Get values from environment variables
+MODEL = os.getenv("MODEL", "gemini-2.5-pro")
+PROJECT_ID = os.getenv("PROJECT_ID")
+PROJECT_NUMBER = os.getenv("PROJECT_NUMBER")
+# Location for BigQuery data, sourced from BQ_LOCATION env var
+LOCATION = os.getenv("BQ_LOCATION", "us-central1")
+DATASET_NAME = os.getenv("DATASET_NAME")
+# Optional list of table names, comma-separated in the env var
+TABLE_NAMES = (
+    os.getenv("TABLE_NAMES", "").split(",") if os.getenv("TABLE_NAMES") else []
+)
+DATA_PROFILES_TABLE_FULL_ID = os.getenv("DATA_PROFILES_TABLE_FULL_ID")
+# A unique name for the agent, used for logging and identification.
+DISPLAY_NAME = os.getenv("DISPLAY_NAME", "DATA_AGENT")
+AGENT_DESCRIPTION = os.getenv(
+    "AGENT_DESCRIPTION",
+    "An agent that can answer questions about data in BigQuery.",
+)
+FEW_SHOT_EXAMPLES_TABLE_FULL_ID = os.getenv("FEW_SHOT_EXAMPLES_TABLE_FULL_ID")
+AUTH_ID = os.getenv("AUTH_ID")

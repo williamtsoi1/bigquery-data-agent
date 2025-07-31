@@ -13,18 +13,19 @@
 # limitations under the License.
 
 from google.adk.agents import Agent
-from .constants import MODEL
+from .constants import MODEL, DISPLAY_NAME, AGENT_DESCRIPTION
 from .custom_tools import execute_bigquery_query
 from .instructions import return_instructions_bigquery
 from dotenv import load_dotenv
 
 
-load_dotenv('env')
+# Load environment variables from a .env file for local development
+load_dotenv(".env")
 
 root_agent = Agent(
     model=MODEL,
-    name="Data_Agent",
-    description="Converts natural language questions about subscriber data into executable BigQuery SQL queries and runs them.",
+    name=DISPLAY_NAME,
+    description=AGENT_DESCRIPTION,
     instruction=return_instructions_bigquery(),
     tools=[execute_bigquery_query]
-) 
+)
