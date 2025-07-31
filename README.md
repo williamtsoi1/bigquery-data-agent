@@ -12,7 +12,7 @@ It can be configured to point to different BigQuery datasets, making it a reusab
 - [Key Files and Directories](#key-files-and-directories)
 - [Scripts and Deployment Internals](#scripts-and-deployment-internals)
 - [Dynamic Prompt Construction](#dynamic-prompt-construction)
-- [Data Preparation: The Key to Accuracy](#data-preparation-the-key-to-accuracy)
+- [Data Readiness](#data-readiness)
 - [Enabling Authorization (OAuth 2.0)](#enabling-authorization-oauth-20)
 - [Running the Agent Locally (for Testing)](#running-the-agent-locally-for-testing)
 - [Deployment Methods](#deployment-methods)
@@ -109,11 +109,106 @@ Here’s how the final prompt is assembled:
 
 ---
 
-## Data Preparation: The Key to Accuracy
-The quality of the agent's responses is directly proportional to the quality of the metadata you provide.
+## Data Readiness: The Key to Accuracy
 
--   **Critical**: Add rich, descriptive context to your BigQuery **Dataset, Table, and Column Descriptions**. This is the most important step.
--   **Recommended**: For higher accuracy, provide **Data Profiles** and **Few-Shot Examples** by creating and populating the corresponding BigQuery tables and pointing to them in your `_config.sh` file or Cloud Build variables.
+**Why is the business & data context layer critical for enterprise success of Data Agents?**
+
+Business & Data context is **absolutely critical** for conversational analytics agents. Without it, these agents would be little more than glorified search engines or basic data query tools, providing generic answers that lack real business value.
+
+Here's why business context is so important for conversational analytics agents:
+
+1.  **Accurate Interpretation of User Intent & Domain-Specific Language (NLU):**
+    *   **Problem without context:** Users use company-specific jargon, acronyms, and product names (e.g., "Opex savings," "Project Wolverine," "QBR deck"). A general-purpose LLM wouldn't know what these refer to or which data points they map to. "Show me revenue" is ambiguous: Gross revenue, net revenue, recurring revenue? For which product, region, or time period?
+    *   **Solution with context:** The agent understands that "Opex" refers to "Operational Expenses," "Project Wolverine" is a specific initiative with associated data in the project management system, and "QBR deck" means they need insights relevant to Quarterly Business Reviews. It can infer the most likely "revenue" metric based on the user's role or typical queries.
+2.  **Precise Data Query Generation & Schema Mapping:**
+    *   **Problem without context:** Even if the agent understands "sales," it won't know which database table, column, or specific metric (e.g., Sales\_Amount in Fact\_Sales table vs. Booking\_Value in CRM\_Opportunities). It won't know default aggregations (sum, average) or timeframes (current quarter, last month).
+    *   **Solution with context:** The agent has a mapping of business terms to the underlying data schema (data model). It knows "sales" maps to Fact\_Sales.Sales\_Amount, "customers" might mean Dim\_Customer.CustomerID, and "profit margin" is a calculated field ((Revenue \- Cost) / Revenue). It can apply standard filters and aggregations relevant to the business.
+3.  **Meaningful Insight Generation & Explanation:**
+    *   **Problem without context:** The agent might tell you "Sales are down by 10%." Without context, this is just a number. Is it good or bad? Is it expected? Why is it happening?
+    *   **Solution with context:** The agent knows the company's KPIs, targets, strategic initiatives, and even recent market events. It can respond: "Sales are down by 10%, which is below our target of a 5% increase. This decline is primarily driven by lower conversion rates in the EMEA region for Product X, possibly due to the recent competitor launch mentioned in our Q3 review." It can highlight *why* a particular number is significant.
+4.  **Effective Ambiguity Resolution & Follow-Up Questions:**
+    *   **Problem without context:** User asks, "What about last month?" The agent doesn't know "last month what?" Sales? Marketing spend? Employee churn?
+    *   **Solution with context:** The agent maintains conversational state and infers based on the previous turn. If the user just asked about "Q3 sales," "What about last month?" likely refers to "last month's sales," or it can provide relevant clarifying options: "Do you mean last month's sales, or marketing spend, or something else?"
+5.  **Tailored User Experience & Personalization:**
+    *   **Problem without context:** A marketing analyst asking about "campaign performance" gets the same generic answer as a finance analyst asking about "budget utilization."
+    *   **Solution with context:** The agent can understand the user's role, department, and typical analytical needs. It can prioritize metrics, visualizations, and insights that are most relevant to *that specific user*, even suggesting proactive insights based on their past queries.
+6.  **Enhanced Trust & Adoption:**
+    *   **Problem without context:** Frequent errors, irrelevant answers, or a lack of depth lead to user frustration and abandonment.
+    *   **Solution with context:** When the agent consistently provides accurate, relevant, and insightful answers in language the user understands, it builds trust. Users feel it "gets" their business, leading to higher adoption and reliance as a valuable analytical tool.
+7.  **Adherence to Governance, Security, & Compliance:**
+    *   **Problem without context:** The agent might accidentally expose sensitive data or provide information to an unauthorized user.
+    *   **Solution with context:** Business context includes data governance rules, role-based access controls, and compliance requirements (e.g., GDPR, HIPAA). The agent knows which data points are sensitive, who has access to what, and what reporting standards must be met. "As an individual contributor, I cannot show you salary details for specific employees, but I can provide aggregated departmental cost breakdowns."
+
+**Preparing your (Structured) Data for Conversational Analytics use cases: How Business Context is Implemented in Data Agents on GCP:**
+
+*   **Knowledge Graphs & Ontologies:** Mapping business terms, relationships, and hierarchies (e.g., "North America" is a "Region," which contains "Countries," which contain "States/Provinces").
+*   **Data Model Mapping/Schema Definition:** Explicitly linking business concepts to underlying database tables, columns, and metric definitions.
+*   **Fine-tuning LLMs:** Training the language model on company-specific documents, internal communications, and historical conversations to embed the unique linguistic patterns and domain knowledge.
+*   **Retrieval Augmented Generation (RAG):** Supplementing the LLM's general knowledge with real-time Lookups from internal knowledge bases, policy documents, and data dictionaries.
+*   **User Feedback & Reinforcement Learning:** Continuously learning from user interactions, corrections, and explicit feedback to refine its understanding of context.
+
+In essence, business context transforms a conversational analytics agent from a novelty into a strategic asset, enabling it to deliver actionable intelligence that drives better decision-making within the organization.
+
+**How to build the data & business context layer for BigQuery**
+
+### **Few-Shot Examples**
+
+Providing examples helps the agent understand typical user queries and desired responses.
+
+**What:** This involves supplying **5-10 SQL examples of typical queries** users might pose to the agent. These examples serve as a training set, demonstrating the expected input format and the corresponding accurate output.
+
+**How:** These examples can be sourced from **BigQuery Dataset Insights**, which provide a repository of relevant and well-formed query examples. Table level SQL queries can be found (GA), while dataset level SQL queries can need allowlisting (see GTM deck for details)
+
+---
+
+### **BigQuery Table Context**
+
+This is crucial for the agent to understand the underlying data structure.
+
+**What:** It encompasses detailed information about the database tables, including their **schema, column descriptions, metadata, and data types**. This allows the agent to correctly interpret data elements and their relationships.
+
+**How:** This context is generated through **BigQuery commands** produced by the model itself, ensuring that the agent has an accurate and up-to-date understanding of the data landscape.
+
+---
+
+### **Customer Use-Case Specific Info**
+
+Tailoring the agent to specific business needs requires domain-specific knowledge.
+
+**What:** This category includes **common questions, use-case terminology, and important fields** relevant to specific customer scenarios. This helps the agent understand the nuances of particular business operations and user inquiries.
+
+**How:** This information is typically **manually collected from Subject Matter Experts (SMEs)** within the organization and can be documented in a **Dataplex Business Glossary**, ensuring accuracy and consistency.
+
+---
+
+### **Table Relationships**
+
+Understanding how data tables connect is vital for complex queries.
+
+**What:** It defines **how tables are related**, including entity relationships, join keys, and different types of associations between tables. This enables the agent to perform multi-table queries and retrieve interconnected data accurately.
+
+**How:** This relational data is pulled directly from **BigQuery Data Insights**, which provides a comprehensive view of the interdependencies within your dataset. Since this information isn’t available via an API yet, you will manually need to add it to the Dataset description.
+
+---
+
+### **Data Profiles**
+
+Detailed data characteristics enhance the agent's analytical capabilities.
+
+**What:** This involves providing **data profile results**, such as column statistics, value distributions, distinct values, row counts, table sizes, and data patterns. This allows the agent to understand the nature and quality of the data it's working with.
+
+**How:** This information is obtained from **BigQuery Data Profiles**, which automatically generate detailed insights into the characteristics of your datasets.
+
+**Datasets available to use with the BQ-Data Agent**
+
+| Domain | Link | Description | |
+| :---- | :---- | :---- | :---- |
+| Telco | [Link](https://drive.google.com/drive/folders/1AeB3i0tg3DR9TwrOio5YoWrTV0Xntd5w?usp=drive_link) | |
+| Ecommerce | [Link](https://console.cloud.google.com/bigquery/analytics-hub/discovery/projects/1057666841514/locations/us/dataExchanges/google_cloud_public_datasets_17e74966199/listings/thelook_ecommerce) | TheLook is a fictitious eCommerce clothing site developed by the Looker team. The dataset contains information about customers, products, orders, logistics, web events and digital marketing campaigns. | |
+| Consumer goods (Coffee chain) | (Search for Data Beans on Analytics hub)  | Databeans: Data for the Data Beans fictitious company of coffee trucks. This dataset contains information about a coffee business, encompassing various aspects of its operations. It includes details about locations, cities, and their addresses, as well as historical location data. The dataset also provides information about coffee farms, processors, and roasters, including their contact details and geographic locations. Furthermore, it stores menu information, customer details, order history, and customer feedback. This data can be used to analyze sales trends, customer behavior, supply chain logistics, and identify areas for business improvement. | |
+| FSI | [Link](https://gitlab.com/google-cloud-ce/googlers/pkeny/customer-insights-platform/-/tree/main/business-performance-dashboards/tables?ref_type=heads) | This dataset provides a comprehensive view of user interactions, advertising campaigns, and customer information. It includes details on website events, user demographics, and advertising performance. Loan data is also captured, providing insights into loan terms and financial status. Customer attributes such as churn score and lifetime value are recorded, enabling personalized customer experiences. The dataset supports analysis of user behavior, campaign effectiveness, and customer segmentation, and can be used to optimize marketing strategies and improve customer retention. | |
+| Google Analytics | bigquery-public-data.ga4\_obfuscated\_sample\_ecommerce | Obfuscated Google Analytics 4 data emulating a web ecommerce implementation of Google Analytics. It’s a great way to look at business data and experiment and learn the benefits of analyzing Google Analytics data in BigQuery. Learn more at: [Link](https://developers.google.com/analytics/bigquery/web-ecommerce-demo-dataset) | |
+| SFDC | Coming soon\! | | |
 
 ---
 
