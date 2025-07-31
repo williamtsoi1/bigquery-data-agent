@@ -109,7 +109,7 @@ Here’s how the final prompt is assembled:
 
 ---
 
-## Data Readiness: The Key to Accuracy
+## Data Readiness
 
 **Why is the business & data context layer critical for enterprise success of Data Agents?**
 
